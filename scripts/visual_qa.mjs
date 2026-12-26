@@ -18,7 +18,10 @@ async function testViewport(browser, name, viewport, isMobile) {
   page.on('response', r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
 
   const shot = async (fname) => {
+    await page.evaluate(() => window.__GTA_QA__?.setRenderPaused(true));
+    await wait(60);
     await page.screenshot({ path: path.join(OUT, fname), animations: 'disabled', timeout: 45000 });
+    await page.evaluate(() => window.__GTA_QA__?.setRenderPaused(false));
   };
 
   await page.goto('http://127.0.0.1:4179/', { waitUntil: 'domcontentloaded', timeout: 45000 });

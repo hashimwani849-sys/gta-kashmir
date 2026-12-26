@@ -61,7 +61,7 @@ async function boot() {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: save.quality !== 'mobile' && save.quality !== 'low', powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: save.quality !== 'mobile' && save.quality !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -249,7 +249,9 @@ async function boot() {
     composer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  let qaRenderPaused = false;
   (window as unknown as Record<string, unknown>).__GTA_QA__ = {
+    setRenderPaused(paused: boolean) { qaRenderPaused = paused; },
     jumpToOpeningSlide(idx: number) { opening.jumpToSlidesForQA(idx); },
     dropIntoLalChowk() {
       opening.triggerPlay('new', true);
@@ -318,6 +320,7 @@ async function boot() {
 
   function tick(now: number) {
     requestAnimationFrame(tick);
+    if (qaRenderPaused) return;
     const rawDt = Math.min(0.05, (now - prev) / 1000);
     prev = now;
     if (rawDt > 0) fps = fps * 0.9 + (1 / rawDt) * 0.1;
