@@ -1,0 +1,537 @@
+import type { EndingId, GraphicsQuality, KashmirMapData, ProtagonistId, SaveState, WeaponId, WeatherMode } from '../types/game';
+import { PROTAGONISTS, WEAPONS, type PlayerController } from '../player/PlayerController';
+import type { WantedSystem } from '../police/WantedSystem';
+import { CAMPAIGN_MISSIONS, type CampaignManager } from '../missions/CampaignManager';
+import type { RoadPathfinder } from '../world/Pathfinder';
+import type { WorldBuilder } from '../world/WorldBuilder';
+import type { AudioEngine } from '../audio/AudioEngine';
+import type { KashmirMemesEngine } from '../kashmir/KashmiriMemes';
+import type { KashmirWorldEvents } from '../kashmir/KashmirWorldEvents';
+import { LOADING_MEME_TIPS } from '../kashmir/KashmiriMemes';
+
+export class HudAndMenus {
+  public isPaused = false;
+  public isTitleOpen = true;
+  public isPhoneOpen = false;
+  public isWheelOpen = false;
+  public slangToastMsg = '';
+  private slangTimer = 0;
+  private gpsRoute: [number, number][] = [];
+  private lastRouteKey = '';
+
+  private minimap!: HTMLCanvasElement;
+  private fullmap!: HTMLCanvasElement;
+  private hpBar!: HTMLElement;
+  private armorBar!: HTMLElement;
+  private specBar!: HTMLElement;
+  private cashEl!: HTMLElement;
+  private weaponIcon!: HTMLImageElement;
+  private weaponAmmo!: HTMLElement;
+  private speedEl!: HTMLElement;
+  private streetEl!: HTMLElement;
+  private starsRow!: HTMLElement;
+  private missionBanner!: HTMLElement;
+  private slangEl!: HTMLElement;
+  private subtitleEl!: HTMLElement;
+  private titleOverlay!: HTMLElement;
+  private pauseModal!: HTMLElement;
+  private phoneShell!: HTMLElement;
+  private wheelOverlay!: HTMLElement;
+  private statusOverlay!: HTMLElement;
+  private endingOverlay!: HTMLElement;
+  private creditsOverlay!: HTMLElement;
+  private touchLayer!: HTMLElement;
+
+  constructor(
+    private root: HTMLElement,
+    private map: KashmirMapData,
+    private pathfinder: RoadPathfinder,
+    private world: WorldBuilder,
+    private audio: AudioEngine,
+    private save: SaveState,
+    private campaign: CampaignManager,
+    private wanted: WantedSystem,
+    private memes: KashmirMemesEngine,
+    private events: KashmirWorldEvents,
+    private player: PlayerController,
+    private onSave: () => void,
+    private onStartPlay: (mode: 'new' | 'continue' | 'freeroam') => void,
+    private onQualityChange: (q: GraphicsQuality) => void,
+    private onCheat: (code: string) => string
+  ) {
+    this.renderShell();
+  }
+
+  private renderShell() {
+    const tip = LOADING_MEME_TIPS[Math.floor(Math.random() * LOADING_MEME_TIPS.length)];
+    this.root.innerHTML = `
+      <div class="crosshair"></div>
+      <div class="mission-banner" id="mission-banner" style="display:none"></div>
+      <div class="slang-toast" id="slang-toast" style="display:none"></div>
+      <div class="subtitle-box" id="subtitle-box" style="display:none"></div>
+
+      <div class="hud-bottom-left">
+        <div class="minimap-wrap"><canvas id="minimap-canvas" width="224" height="152"></canvas></div>
+        <div class="stat-bars">
+          <div class="bar-bg"><div class="bar-fill bar-hp" id="bar-hp" style="width:100%"></div></div>
+          <div class="bar-bg"><div class="bar-fill bar-armor" id="bar-armor" style="width:65%"></div></div>
+          <div class="bar-bg"><div class="bar-fill bar-spec" id="bar-spec" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="wanted-row" id="wanted-row"></div>
+        <div class="cash-box" id="cash-box">₹${this.save.cash.toLocaleString()}</div>
+        <div class="weapon-box">
+          <img id="weapon-icon" src="./assets/icons/pistol.svg" alt="weapon" />
+          <div class="ammo-txt" id="weapon-ammo">Ayaan • 9mm Pistol</div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-right">
+        <div class="street-toast" id="street-toast">Lal Chowk (Ghanta Ghar)</div>
+        <div class="speedo-box" id="speedo-box">0 <span>KM/H</span></div>
+      </div>
+
+      <div class="touch-controls" id="touch-controls" style="display:${this.save.touchControls ? 'block' : 'none'}">
+        <div class="touch-pad" id="touch-pad"><div class="touch-knob" id="touch-knob"></div></div>
+        <div class="touch-look" id="touch-look"></div>
+        <div class="touch-btns">
+          <button class="touch-btn" id="tb-fire">FIRE</button>
+          <button class="touch-btn" id="tb-enter">CAR</button>
+          <button class="touch-btn" id="tb-jump">JUMP</button>
+          <button class="touch-btn" id="tb-phone">PHONE</button>
+          <button class="touch-btn" id="tb-switch">HERO</button>
+          <button class="touch-btn" id="tb-map">MAP</button>
+        </div>
+      </div>
+
+      <div class="phone-shell" id="phone-shell" style="display:none"></div>
+      <div class="wheel-overlay" id="wheel-overlay" style="display:none"></div>
+      <div class="status-overlay" id="status-overlay" style="display:none"></div>
+      <div class="modal-overlay" id="ending-overlay" style="display:none"></div>
+      <div class="credits-overlay" id="credits-overlay" style="display:none"></div>
+
+      <div class="title-overlay" id="title-overlay">
+        <div>
+          <span class="title-badge">SRINAGAR OPEN WORLD • 3 HEROES • TATA SUMO &amp; PHERANS</span>
+          <h1 class="title-logo">GRAND THEFT AUTO<br/><span>KASHMIR</span></h1>
+          <p class="title-sub">Start-to-ending story across Lal Chowk, Ghanta Ghar, Zero Bridge, Rajbagh, Boulevard Road &amp; Dal Lake. Switch between Ayaan, Zaid &amp; Tariq, dodge PDD blackouts, overload Tata Sumos, and unlock all 3 finales.</p>
+          <div class="title-actions">
+            <button class="btn-gta" id="btn-new-story">NEW GAME (PROLOGUE)</button>
+            <button class="btn-ghost" id="btn-continue">CONTINUE</button>
+            <button class="btn-ghost" id="btn-free-roam">FREE ROAM</button>
+            <button class="btn-ghost" id="btn-quality-title">QUALITY: ${this.save.quality.toUpperCase()}</button>
+          </div>
+        </div>
+        <div class="loading-tip">💡 ${tip}</div>
+      </div>
+
+      <div class="modal-overlay" id="pause-modal" style="display:none">
+        <div class="modal-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div style="font-family:Impact,sans-serif;font-size:28px">SRINAGAR GPS • SETTINGS • CAMPAIGN</div>
+            <button class="btn-gta" id="btn-resume">RESUME</button>
+          </div>
+          <div class="modal-grid">
+            <div>
+              <div style="font-size:12px;color:#f59e0b;font-weight:800;margin-bottom:6px">KASHMIR MAP (TAP TO SET GPS WAYPOINT)</div>
+              <canvas id="fullmap-canvas" width="520" height="340"></canvas>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                ${(['mobile', 'low', 'medium', 'high', 'ultra'] as GraphicsQuality[]).map(q => `<button class="btn-ghost" data-qual="${q}">${q.toUpperCase()}</button>`).join('')}
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                <button class="btn-ghost" data-weather="clear">Clear</button>
+                <button class="btn-ghost" data-weather="golden">Golden Hr</button>
+                <button class="btn-ghost" data-weather="rain">Rain</button>
+                <button class="btn-ghost" data-weather="snow">Chillai Snow</button>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                <button class="btn-ghost" id="btn-toggle-slang">English Slang: ${this.save.englishSlangMeanings ? 'ON' : 'OFF'}</button>
+                <button class="btn-ghost" id="btn-toggle-touch">Touch UI: ${this.save.touchControls ? 'ON' : 'OFF'}</button>
+                <button class="btn-ghost" id="btn-radio">Radio</button>
+                <button class="btn-ghost" id="btn-switch-hero">Switch Hero (Alt)</button>
+              </div>
+              <div id="mission-list" style="max-height:175px;overflow-y:auto"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.minimap = this.root.querySelector('#minimap-canvas')!;
+    this.fullmap = this.root.querySelector('#fullmap-canvas')!;
+    this.hpBar = this.root.querySelector('#bar-hp')!;
+    this.armorBar = this.root.querySelector('#bar-armor')!;
+    this.specBar = this.root.querySelector('#bar-spec')!;
+    this.cashEl = this.root.querySelector('#cash-box')!;
+    this.weaponIcon = this.root.querySelector('#weapon-icon')!;
+    this.weaponAmmo = this.root.querySelector('#weapon-ammo')!;
+    this.speedEl = this.root.querySelector('#speedo-box')!;
+    this.streetEl = this.root.querySelector('#street-toast')!;
+    this.starsRow = this.root.querySelector('#wanted-row')!;
+    this.missionBanner = this.root.querySelector('#mission-banner')!;
+    this.slangEl = this.root.querySelector('#slang-toast')!;
+    this.subtitleEl = this.root.querySelector('#subtitle-box')!;
+    this.titleOverlay = this.root.querySelector('#title-overlay')!;
+    this.pauseModal = this.root.querySelector('#pause-modal')!;
+    this.phoneShell = this.root.querySelector('#phone-shell')!;
+    this.wheelOverlay = this.root.querySelector('#wheel-overlay')!;
+    this.statusOverlay = this.root.querySelector('#status-overlay')!;
+    this.endingOverlay = this.root.querySelector('#ending-overlay')!;
+    this.creditsOverlay = this.root.querySelector('#credits-overlay')!;
+    this.touchLayer = this.root.querySelector('#touch-controls')!;
+
+    for (let i = 0; i < 5; i++) {
+      const img = document.createElement('img');
+      img.src = './assets/icons/star.svg';
+      img.className = 'star-icon';
+      this.starsRow.appendChild(img);
+    }
+
+    this.bindEvents();
+  }
+
+  private bindEvents() {
+    const startWith = (mode: 'new' | 'continue' | 'freeroam') => {
+      this.audio.unlock();
+      this.titleOverlay.style.display = 'none';
+      this.isTitleOpen = false;
+      this.onStartPlay(mode);
+    };
+    this.root.querySelector('#btn-new-story')!.addEventListener('click', () => startWith('new'));
+    this.root.querySelector('#btn-continue')!.addEventListener('click', () => startWith('continue'));
+    this.root.querySelector('#btn-free-roam')!.addEventListener('click', () => startWith('freeroam'));
+
+    this.root.querySelector('#btn-quality-title')!.addEventListener('click', (e) => {
+      const order: GraphicsQuality[] = ['mobile', 'low', 'medium', 'high', 'ultra'];
+      const next = order[(order.indexOf(this.save.quality) + 1) % order.length];
+      this.save.quality = next;
+      this.onQualityChange(next);
+      this.onSave();
+      (e.target as HTMLElement).textContent = `QUALITY: ${next.toUpperCase()}`;
+    });
+
+    this.root.querySelector('#btn-resume')!.addEventListener('click', () => this.setPaused(false));
+    this.root.querySelectorAll('[data-qual]').forEach(b => b.addEventListener('click', () => {
+      const q = b.getAttribute('data-qual') as GraphicsQuality;
+      this.save.quality = q; this.onQualityChange(q); this.onSave();
+    }));
+    this.root.querySelectorAll('[data-weather]').forEach(b => b.addEventListener('click', () => {
+      const w = b.getAttribute('data-weather') as WeatherMode;
+      this.save.weather = w;
+      this.world.setTimeAndWeather(w === 'golden' ? 17.6 : 15.0, w);
+      this.onSave();
+    }));
+    this.root.querySelector('#btn-toggle-slang')!.addEventListener('click', (e) => {
+      this.save.englishSlangMeanings = !this.save.englishSlangMeanings;
+      (e.target as HTMLElement).textContent = `English Slang: ${this.save.englishSlangMeanings ? 'ON' : 'OFF'}`;
+      this.onSave();
+    });
+    this.root.querySelector('#btn-toggle-touch')!.addEventListener('click', (e) => {
+      this.save.touchControls = !this.save.touchControls;
+      this.touchLayer.style.display = this.save.touchControls ? 'block' : 'none';
+      (e.target as HTMLElement).textContent = `Touch UI: ${this.save.touchControls ? 'ON' : 'OFF'}`;
+      this.onSave();
+    });
+    this.root.querySelector('#btn-radio')!.addEventListener('click', () => this.showSlangToast(`♪ ${this.audio.cycleRadio()}`));
+    this.root.querySelector('#btn-switch-hero')!.addEventListener('click', () => {
+      this.player.switchProtagonist();
+      this.setPaused(false);
+    });
+
+    this.fullmap.addEventListener('click', (ev) => {
+      const r = this.fullmap.getBoundingClientRect();
+      const wx = (((ev.clientX - r.left) / r.width) - 0.5) * 3200;
+      const wz = (((ev.clientY - r.top) / r.height) - 0.5) * 2400;
+      this.campaign.waypoint = [wx, wz];
+      this.lastRouteKey = '';
+      this.drawFullMap();
+    });
+
+    // Touch controls
+    const pad = this.root.querySelector('#touch-pad') as HTMLElement;
+    const knob = this.root.querySelector('#touch-knob') as HTMLElement;
+    pad.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const r = pad.getBoundingClientRect();
+      const t = e.touches[0];
+      const dx = Math.max(-1, Math.min(1, (t.clientX - (r.left + r.width / 2)) / 36));
+      const dy = Math.max(-1, Math.min(1, (t.clientY - (r.top + r.height / 2)) / 36));
+      this.player.touchMove = { x: dx, y: dy };
+      knob.style.transform = `translate(${dx * 24}px, ${dy * 24}px)`;
+    }, { passive: false });
+    pad.addEventListener('touchend', () => { this.player.touchMove = { x: 0, y: 0 }; knob.style.transform = 'translate(0,0)'; });
+
+    let prevTouchX = 0, prevTouchY = 0;
+    const lookArea = this.root.querySelector('#touch-look') as HTMLElement;
+    lookArea.addEventListener('touchstart', (e) => { prevTouchX = e.touches[0].clientX; prevTouchY = e.touches[0].clientY; }, { passive: true });
+    lookArea.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      this.player.camYaw -= (t.clientX - prevTouchX) * 0.006;
+      this.player.camPitch = Math.max(-0.4, Math.min(0.8, this.player.camPitch + (t.clientY - prevTouchY) * 0.004));
+      prevTouchX = t.clientX; prevTouchY = t.clientY;
+    }, { passive: false });
+
+    this.root.querySelector('#tb-fire')!.addEventListener('touchstart', () => { this.audio.unlock(); this.player.mouseDown = true; });
+    this.root.querySelector('#tb-fire')!.addEventListener('touchend', () => { this.player.mouseDown = false; });
+    this.root.querySelector('#tb-enter')!.addEventListener('click', () => { this.audio.unlock(); this.player.toggleVehicle(); });
+    this.root.querySelector('#tb-jump')!.addEventListener('touchstart', () => this.player.keys.add('Space'));
+    this.root.querySelector('#tb-jump')!.addEventListener('touchend', () => this.player.keys.delete('Space'));
+    this.root.querySelector('#tb-phone')!.addEventListener('click', () => this.togglePhone());
+    this.root.querySelector('#tb-switch')!.addEventListener('click', () => this.player.switchProtagonist());
+    this.root.querySelector('#tb-map')!.addEventListener('click', () => this.setPaused(!this.isPaused));
+  }
+
+  public showSlangToast(msg: string) {
+    this.slangToastMsg = msg;
+    this.slangTimer = 4.2;
+    this.slangEl.textContent = msg;
+    this.slangEl.style.display = 'block';
+  }
+
+  public togglePhone() {
+    this.isPhoneOpen = !this.isPhoneOpen;
+    this.phoneShell.style.display = this.isPhoneOpen ? 'block' : 'none';
+    if (this.isPhoneOpen) {
+      if (document.pointerLockElement) document.exitPointerLock();
+      this.renderPhone();
+    }
+  }
+
+  private renderPhone() {
+    this.phoneShell.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <strong style="color:#f59e0b">📱 KASHPHONE OS</strong>
+        <button class="btn-ghost" id="ph-close" style="padding:3px 8px;font-size:11px">X</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px">
+        <button class="btn-ghost" id="ph-pdd" style="padding:5px 8px;font-size:11px">⚡ PDD Blackout</button>
+        <button class="btn-ghost" id="ph-sumo" style="padding:5px 8px;font-size:11px">🚐 Call Sumo</button>
+        <button class="btn-ghost" id="ph-snap" style="padding:5px 8px;font-size:11px">📸 Snapmatic</button>
+      </div>
+      <div style="display:flex;gap:4px;margin-bottom:10px">
+        <input id="ph-cheat-inp" placeholder="Cheat: SUMO, CHOPPER..." style="flex:1;padding:6px;border-radius:4px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:12px"/>
+        <button class="btn-gta" id="ph-cheat-go" style="padding:5px 10px;font-size:11px">DIAL</button>
+      </div>
+      <div style="font-size:11px;font-weight:800;color:#38bdf8;margin-bottom:6px">KASHGRAM MEMEFEED</div>
+      ${this.memes.feed.slice(0, 5).map(m => `
+        <div class="meme-card" style="border-left-color:${m.accent}">
+          <div style="font-weight:800;color:#fde68a">${m.title} <span style="color:#94a3b8">${m.tag}</span></div>
+          <div style="color:#cbd5e1;margin-top:3px">${m.caption}</div>
+        </div>
+      `).join('')}
+    `;
+    this.phoneShell.querySelector('#ph-close')!.addEventListener('click', () => this.togglePhone());
+    this.phoneShell.querySelector('#ph-pdd')!.addEventListener('click', () => this.events.triggerPddBlackout(m => this.showSlangToast(m)));
+    this.phoneShell.querySelector('#ph-sumo')!.addEventListener('click', () => {
+      const msg = this.onCheat('SUMO');
+      this.showSlangToast(msg);
+    });
+    this.phoneShell.querySelector('#ph-snap')!.addEventListener('click', () => {
+      this.memes.pushDynamicMeme('SNAPMATIC SRINAGAR', `Captured at ${this.world.nearestStreetName(this.player.pos.x, this.player.pos.z)}!`, '#Snapmatic', '#a855f7');
+      this.renderPhone();
+    });
+    this.phoneShell.querySelector('#ph-cheat-go')!.addEventListener('click', () => {
+      const val = (this.phoneShell.querySelector('#ph-cheat-inp') as HTMLInputElement).value.trim().toUpperCase();
+      if (val) this.showSlangToast(this.onCheat(val));
+    });
+  }
+
+  public toggleWeaponWheel() {
+    this.isWheelOpen = !this.isWheelOpen;
+    this.wheelOverlay.style.display = this.isWheelOpen ? 'flex' : 'none';
+    if (this.isWheelOpen) {
+      if (document.pointerLockElement) document.exitPointerLock();
+      this.wheelOverlay.innerHTML = `<div class="wheel-grid">${(Object.keys(WEAPONS) as WeaponId[]).map(id => {
+        const w = WEAPONS[id];
+        const locked = id === 'grappler' && !this.player.grapplerUnlocked;
+        return `<button class="btn-ghost ${this.player.weapon === id ? 'active' : ''}" data-weap="${id}" ${locked ? 'disabled' : ''}>${w.name}${locked ? ' (Beat Story)' : ''}</button>`;
+      }).join('')}</div>`;
+      this.wheelOverlay.querySelectorAll('[data-weap]').forEach(b => b.addEventListener('click', () => {
+        this.player.weapon = b.getAttribute('data-weap') as WeaponId;
+        this.toggleWeaponWheel();
+      }));
+    }
+  }
+
+  public showEndingChoice(onPick: (e: EndingId) => void) {
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.endingOverlay.style.display = 'flex';
+    this.endingOverlay.innerHTML = `
+      <div class="modal-card" style="max-width:560px">
+        <div style="font-family:Impact,sans-serif;font-size:32px;color:#f59e0b">FINAL CHOICE — FAROOQ MIR CORNERED</div>
+        <p style="font-size:13px;color:#cbd5e1">Farooq Mir and Commissioner Bhat have Dal Gate surrounded. Choose Srinagar's fate on Ayaan's KashPhone:</p>
+        <button class="btn-ghost" id="end-a">Ending A: "Cold Snow" — Take the gold alone and vanish into Gulmarg.</button>
+        <button class="btn-ghost" id="end-b">Ending B: "The Deal" — Cut a secret truce with Commissioner Bhat.</button>
+        <button class="btn-gta" id="end-c">Ending C: "Zindabad Kashmir" (Recommended True Finale) — Unite all 3 Heroes & liberate Srinagar!</button>
+      </div>
+    `;
+    const pick = (id: EndingId) => { this.endingOverlay.style.display = 'none'; onPick(id); };
+    this.endingOverlay.querySelector('#end-a')!.addEventListener('click', () => pick('cold_snow'));
+    this.endingOverlay.querySelector('#end-b')!.addEventListener('click', () => pick('the_deal'));
+    this.endingOverlay.querySelector('#end-c')!.addEventListener('click', () => pick('zindabad_kashmir'));
+  }
+
+  public setPaused(p: boolean) {
+    this.isPaused = p;
+    this.pauseModal.style.display = p ? 'flex' : 'none';
+    if (p) {
+      if (document.pointerLockElement) document.exitPointerLock();
+      const list = this.root.querySelector('#mission-list')!;
+      list.innerHTML = CAMPAIGN_MISSIONS.map(m => {
+        const done = this.campaign.completed.has(m.id);
+        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.08);font-size:12px">
+          <span>${done ? '✓ ' : ''}[${m.act}] ${m.title}</span>
+          <button class="btn-ghost" data-mis="${m.id}" style="padding:3px 8px;font-size:11px">Play</button>
+        </div>`;
+      }).join('');
+      list.querySelectorAll('[data-mis]').forEach(b => b.addEventListener('click', () => {
+        this.campaign.startMissionById(b.getAttribute('data-mis')!, this.player, this.wanted, this.events);
+        this.setPaused(false);
+      }));
+      this.drawFullMap();
+    }
+  }
+
+  private drawFullMap() {
+    const ctx = this.fullmap.getContext('2d');
+    if (!ctx) return;
+    const W = this.fullmap.width, H = this.fullmap.height;
+    ctx.fillStyle = '#09101c'; ctx.fillRect(0, 0, W, H);
+    const toPx = (x: number, z: number): [number, number] => [((x / 3200) + 0.5) * W, ((z / 2400) + 0.5) * H];
+    ctx.fillStyle = '#124e66';
+    for (const w of this.map.water) {
+      ctx.beginPath();
+      w.poly.forEach(([x, z], i) => { const [px, py] = toPx(x, z); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.6;
+    for (const r of this.map.roads) {
+      ctx.beginPath();
+      r.pts.forEach(([x, z], i) => { const [px, py] = toPx(x, z); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+      ctx.stroke();
+    }
+    ctx.font = '10px sans-serif';
+    for (const p of this.map.pois.slice(0, 10)) {
+      const [px, py] = toPx(p.x, p.z);
+      ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e2e8f0'; ctx.fillText(p.name, px + 5, py + 3);
+    }
+    if (this.campaign.waypoint) {
+      const [wx, wy] = toPx(this.campaign.waypoint[0], this.campaign.waypoint[1]);
+      ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(wx, wy, 5.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  public update(dt: number) {
+    if (this.slangTimer > 0) {
+      this.slangTimer -= dt;
+      if (this.slangTimer <= 0) this.slangEl.style.display = 'none';
+    }
+
+    this.hpBar.style.width = `${Math.max(0, this.player.hp)}%`;
+    this.armorBar.style.width = `${Math.max(0, this.player.armor)}%`;
+    this.specBar.style.width = `${Math.max(0, this.player.specialEnergy)}%`;
+    this.cashEl.textContent = `₹${this.save.cash.toLocaleString()}`;
+
+    const hero = PROTAGONISTS[this.player.protagonistId];
+    const spec = WEAPONS[this.player.weapon];
+    this.weaponIcon.src = spec.icon;
+    this.weaponAmmo.textContent = spec.magSize > 0
+      ? `${hero.name} • ${spec.name} (${this.player.ammo[this.player.weapon]}/${this.player.reserveAmmo[this.player.weapon]})`
+      : `${hero.name} • ${spec.name}`;
+
+    const kmh = this.player.activeVehicle ? Math.round(Math.abs(this.player.activeVehicle.speed) * 3.6) : 0;
+    const overloadTxt = this.player.activeVehicle?.kind === 'sumo' ? ` • ${this.player.activeVehicle.passengers}/12 PAX` : '';
+    this.speedEl.innerHTML = `${kmh} <span>KM/H${overloadTxt}</span>`;
+    this.streetEl.textContent = `${this.world.nearestStreetName(this.player.pos.x, this.player.pos.z)}${this.events.pddCutActive ? ' ⚡PDD CUT' : ''}`;
+
+    const starImgs = this.starsRow.querySelectorAll('img');
+    starImgs.forEach((img, i) => {
+      img.className = 'star-icon' + (i < this.wanted.stars ? ' lit' + (this.wanted.flashing ? ' flashing' : '') : '');
+    });
+
+    if (this.campaign.activeMission) {
+      const st = this.campaign.activeMission.steps[this.campaign.stepIndex];
+      const tTxt = this.campaign.timer > 0 ? ` • ${Math.ceil(this.campaign.timer)}s` : '';
+      this.missionBanner.style.display = 'flex';
+      this.missionBanner.textContent = `[${this.campaign.activeMission.act}] ${st.text}${tTxt}`;
+    } else {
+      this.missionBanner.style.display = 'none';
+    }
+
+    if (this.campaign.subtitle) {
+      this.subtitleEl.style.display = 'block';
+      this.subtitleEl.textContent = this.campaign.subtitle;
+    } else {
+      this.subtitleEl.style.display = 'none';
+    }
+
+    if (this.wanted.statusBanner !== 'none') {
+      this.statusOverlay.style.display = 'flex';
+      this.statusOverlay.innerHTML = `<div class="status-word" style="color:${this.wanted.statusBanner === 'busted' ? '#38bdf8' : '#ef4444'}">${this.wanted.statusBanner.toUpperCase()}</div>
+        <div>${this.wanted.statusBanner === 'busted' ? 'Escorted to Central Jail Srinagar...' : 'Admitted to SMHS Hospital Srinagar...'}</div>`;
+    } else {
+      this.statusOverlay.style.display = 'none';
+    }
+
+    if (this.campaign.campaignPhase === 'credits') {
+      this.creditsOverlay.style.display = 'flex';
+      this.creditsOverlay.innerHTML = `
+        <div style="font-family:Impact,sans-serif;font-size:48px;color:#f59e0b">ZINDABAD KASHMIR — CREDITS</div>
+        <div>Directed &amp; Built for Srinagar, Kashmir</div>
+        <div>Campaign Stats: ₹${this.save.cash.toLocaleString()} • Missions Completed: ${this.campaign.completed.size}/9 • Max Stars Survived: ${this.wanted.maxStarsSurvived}★</div>
+        <div style="color:#fde68a">Aerial Flyover over Ghanta Ghar, Dal Lake &amp; Zabarwan Peaks... (${Math.ceil(this.campaign.creditsTimer)}s)</div>
+      `;
+    } else {
+      this.creditsOverlay.style.display = 'none';
+    }
+
+    this.drawMinimap();
+  }
+
+  private drawMinimap() {
+    const ctx = this.minimap.getContext('2d');
+    if (!ctx) return;
+    const W = this.minimap.width, H = this.minimap.height;
+    ctx.fillStyle = '#0d1522'; ctx.fillRect(0, 0, W, H);
+    const scale = 0.28;
+    const toMini = (x: number, z: number): [number, number] => [W / 2 + (x - this.player.pos.x) * scale, H / 2 + (z - this.player.pos.z) * scale];
+
+    ctx.fillStyle = '#124e66';
+    for (const w of this.map.water) {
+      ctx.beginPath();
+      w.poly.forEach(([x, z], i) => { const [mx, my] = toMini(x, z); if (i === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my); });
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2.4;
+    for (const r of this.map.roads) {
+      ctx.beginPath();
+      r.pts.forEach(([x, z], i) => { const [mx, my] = toMini(x, z); if (i === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my); });
+      ctx.stroke();
+    }
+    if (this.campaign.waypoint) {
+      const key = `${Math.round(this.player.pos.x / 25)},${Math.round(this.player.pos.z / 25)}->${Math.round(this.campaign.waypoint[0])},${Math.round(this.campaign.waypoint[1])}`;
+      if (key !== this.lastRouteKey) {
+        this.lastRouteKey = key;
+        this.gpsRoute = this.pathfinder.findRoute(this.player.pos.x, this.player.pos.z, this.campaign.waypoint[0], this.campaign.waypoint[1]);
+      }
+      if (this.gpsRoute.length > 1) {
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        this.gpsRoute.forEach(([x, z], i) => { const [mx, my] = toMini(x, z); if (i === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my); });
+        ctx.stroke();
+      }
+    }
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(-this.player.yaw + Math.PI);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4.5, 5); ctx.lineTo(-4.5, 5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}

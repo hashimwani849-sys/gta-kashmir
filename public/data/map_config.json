@@ -1,0 +1,30 @@
+{
+  "srinagar_core": {
+    "south": 34.065,
+    "west": 74.8,
+    "north": 34.095,
+    "east": 74.855,
+    "label": "Srinagar Core (Lal Chowk, Rajbagh & Dal Lake)"
+  },
+  "budgam": {
+    "south": 33.995,
+    "west": 74.695,
+    "north": 34.035,
+    "east": 74.745,
+    "label": "Budgam Valley"
+  },
+  "gulmarg": {
+    "south": 34.035,
+    "west": 74.365,
+    "north": 34.065,
+    "east": 74.405,
+    "label": "Gulmarg Alpine Bowl"
+  },
+  "pahalgam": {
+    "south": 34.0,
+    "west": 75.3,
+    "north": 34.035,
+    "east": 75.34,
+    "label": "Pahalgam Lidder Valley"
+  }
+}

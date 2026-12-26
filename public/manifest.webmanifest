@@ -1,0 +1,12 @@
+{
+  "name": "GTA Kashmir — Authentic Edition",
+  "short_name": "GTA Kashmir",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b1320",
+  "theme_color": "#f5a623",
+  "icons": [
+    { "src": "./assets/icons/car.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

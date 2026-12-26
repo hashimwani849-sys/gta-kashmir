@@ -1,0 +1,233 @@
+{
+  "models": [
+    {
+      "name": "Soldier.glb",
+      "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Soldier.glb",
+      "license": "MIT/CC0 (Three.js examples)",
+      "path": "./assets/models/Soldier.glb",
+      "bytes": 2160468
+    },
+    {
+      "name": "Xbot.glb",
+      "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Xbot.glb",
+      "license": "MIT/CC0 (Three.js examples)",
+      "path": "./assets/models/Xbot.glb",
+      "bytes": 2930032
+    },
+    {
+      "name": "ferrari.glb",
+      "url": "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/ferrari.glb",
+      "license": "MIT/CC0 (Three.js examples)",
+      "path": "./assets/models/ferrari.glb",
+      "bytes": 1681572
+    }
+  ],
+  "textures": [
+    {
+      "slot": "asphalt",
+      "channel": "Diffuse",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_diff_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/asphalt_diffuse.jpg"
+    },
+    {
+      "slot": "asphalt",
+      "channel": "nor_gl",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_nor_gl_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/asphalt_nor_gl.jpg"
+    },
+    {
+      "slot": "asphalt",
+      "channel": "Rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_rough_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/asphalt_rough.jpg"
+    },
+    {
+      "slot": "plaster",
+      "channel": "Diffuse",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plaster_grey_04/plaster_grey_04_diff_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/plaster_diffuse.jpg"
+    },
+    {
+      "slot": "plaster",
+      "channel": "nor_gl",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plaster_grey_04/plaster_grey_04_nor_gl_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/plaster_nor_gl.jpg"
+    },
+    {
+      "slot": "plaster",
+      "channel": "Rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plaster_grey_04/plaster_grey_04_rough_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/plaster_rough.jpg"
+    },
+    {
+      "slot": "brick",
+      "channel": "Diffuse",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_001/brick_wall_001_diffuse_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/brick_diffuse.jpg"
+    },
+    {
+      "slot": "brick",
+      "channel": "nor_gl",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_001/brick_wall_001_nor_gl_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/brick_nor_gl.jpg"
+    },
+    {
+      "slot": "brick",
+      "channel": "Rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_001/brick_wall_001_rough_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/brick_rough.jpg"
+    },
+    {
+      "slot": "roof_metal",
+      "channel": "Diffuse",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/corrugated_iron/corrugated_iron_diff_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/roof_metal_diffuse.jpg"
+    },
+    {
+      "slot": "roof_metal",
+      "channel": "nor_gl",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/corrugated_iron/corrugated_iron_nor_gl_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/roof_metal_nor_gl.jpg"
+    },
+    {
+      "slot": "roof_metal",
+      "channel": "Rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/corrugated_iron/corrugated_iron_rough_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/roof_metal_rough.jpg"
+    },
+    {
+      "slot": "rock_grass",
+      "channel": "Diffuse",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_rocks_02/aerial_rocks_02_diff_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/rock_grass_diffuse.jpg"
+    },
+    {
+      "slot": "rock_grass",
+      "channel": "nor_gl",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_rocks_02/aerial_rocks_02_nor_gl_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/rock_grass_nor_gl.jpg"
+    },
+    {
+      "slot": "rock_grass",
+      "channel": "Rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_rocks_02/aerial_rocks_02_rough_1k.jpg",
+      "license": "CC0",
+      "path": "./assets/textures/rock_grass_rough.jpg"
+    }
+  ],
+  "hdri": [
+    {
+      "slug": "kloofendal_48d_partly_cloudy_puresky",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr",
+      "license": "CC0",
+      "path": "./assets/textures/kashmir_mountain.hdr",
+      "bytes": 1435119
+    }
+  ],
+  "icons": [
+    {
+      "name": "star",
+      "url": "https://api.iconify.design/mdi:star.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/star.svg"
+    },
+    {
+      "name": "fist",
+      "url": "https://api.iconify.design/mdi:hand-back-fist.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/fist.svg"
+    },
+    {
+      "name": "pistol",
+      "url": "https://api.iconify.design/mdi:pistol.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/pistol.svg"
+    },
+    {
+      "name": "smg",
+      "url": "https://api.iconify.design/mdi:submachine-gun.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/smg.svg"
+    },
+    {
+      "name": "rifle",
+      "url": "https://api.iconify.design/mdi:rifle.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/rifle.svg"
+    },
+    {
+      "name": "shotgun",
+      "url": "https://api.iconify.design/mdi:ammunition.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/shotgun.svg"
+    },
+    {
+      "name": "sniper",
+      "url": "https://api.iconify.design/mdi:crosshairs-gps.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/sniper.svg"
+    },
+    {
+      "name": "bomb",
+      "url": "https://api.iconify.design/mdi:bomb.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/bomb.svg"
+    },
+    {
+      "name": "grappler",
+      "url": "https://api.iconify.design/mdi:hook.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/grappler.svg"
+    },
+    {
+      "name": "car",
+      "url": "https://api.iconify.design/mdi:car-sports.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/car.svg"
+    },
+    {
+      "name": "boat",
+      "url": "https://api.iconify.design/mdi:sail-boat.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/boat.svg"
+    },
+    {
+      "name": "heli",
+      "url": "https://api.iconify.design/mdi:helicopter.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/heli.svg"
+    },
+    {
+      "name": "phone",
+      "url": "https://api.iconify.design/mdi:cellphone.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/phone.svg"
+    },
+    {
+      "name": "cash",
+      "url": "https://api.iconify.design/mdi:currency-inr.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/cash.svg"
+    },
+    {
+      "name": "camera",
+      "url": "https://api.iconify.design/mdi:camera.svg?color=%23ffffff",
+      "license": "MIT/Apache-2.0",
+      "path": "./assets/icons/camera.svg"
+    }
+  ]
+}

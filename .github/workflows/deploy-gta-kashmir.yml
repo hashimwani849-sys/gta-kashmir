@@ -1,0 +1,101 @@
+name: Build, Visual QA & Deploy GTA Kashmir
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build-qa-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+
+      - name: Setup Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python deps & extract live OSM Kashmir map + assets
+        run: |
+          pip install -q requests
+          python3 - << 'PY'
+          import json, subprocess
+          from pathlib import Path
+          p = Path("public/data/kashmir_map.json")
+          roads = json.loads(p.read_text())["stats"]["roads"] if p.exists() else 0
+          if roads < 50:
+              subprocess.run(["python3", "scripts/fetch_kashmir_map.py"], check=True)
+          PY
+          if [ ! -f public/assets/manifest.json ]; then
+            python3 scripts/fetch_real_models.py
+          fi
+
+      - name: Install Node dependencies & Build
+        run: |
+          pnpm install --no-frozen-lockfile
+          pnpm run build
+
+      - name: Enforce Hard Size Limits (<500MB total, <20MB per file)
+        run: |
+          TOTAL_MB=$(du -sm dist | cut -f1)
+          echo "Total dist/ size: ${TOTAL_MB} MB"
+          if [ "$TOTAL_MB" -ge 500 ]; then
+            echo "ERROR: dist/ exceeds 500 MB (${TOTAL_MB} MB)"
+            exit 1
+          fi
+          OVERSIZE=$(find dist -type f -size +20M)
+          if [ -n "$OVERSIZE" ]; then
+            echo "ERROR: Files exceeding 20 MB found:"
+            echo "$OVERSIZE"
+            exit 1
+          fi
+
+      - name: Install Playwright Chromium & Run Dual-Viewport Visual QA
+        run: |
+          npx playwright install chromium --with-deps
+          node scripts/visual_qa.mjs
+
+      - name: Upload Dual-Viewport QA Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gta-kashmir-qa-screenshots
+          path: qa_screenshots/
+          if-no-files-found: warn
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
