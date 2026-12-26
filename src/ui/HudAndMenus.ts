@@ -33,7 +33,6 @@ export class HudAndMenus {
   private missionBanner!: HTMLElement;
   private slangEl!: HTMLElement;
   private subtitleEl!: HTMLElement;
-  private titleOverlay!: HTMLElement;
   private pauseModal!: HTMLElement;
   private phoneShell!: HTMLElement;
   private wheelOverlay!: HTMLElement;
@@ -112,21 +111,6 @@ export class HudAndMenus {
       <div class="modal-overlay" id="ending-overlay" style="display:none"></div>
       <div class="credits-overlay" id="credits-overlay" style="display:none"></div>
 
-      <div class="title-overlay" id="title-overlay">
-        <div>
-          <span class="title-badge">SRINAGAR OPEN WORLD • 3 HEROES • TATA SUMO &amp; PHERANS</span>
-          <h1 class="title-logo">GRAND THEFT AUTO<br/><span>KASHMIR</span></h1>
-          <p class="title-sub">Start-to-ending story across Lal Chowk, Ghanta Ghar, Zero Bridge, Rajbagh, Boulevard Road &amp; Dal Lake. Switch between Ayaan, Zaid &amp; Tariq, dodge PDD blackouts, overload Tata Sumos, and unlock all 3 finales.</p>
-          <div class="title-actions">
-            <button class="btn-gta" id="btn-new-story">NEW GAME (PROLOGUE)</button>
-            <button class="btn-ghost" id="btn-continue">CONTINUE</button>
-            <button class="btn-ghost" id="btn-free-roam">FREE ROAM</button>
-            <button class="btn-ghost" id="btn-quality-title">QUALITY: ${this.save.quality.toUpperCase()}</button>
-          </div>
-        </div>
-        <div class="loading-tip">💡 ${tip}</div>
-      </div>
-
       <div class="modal-overlay" id="pause-modal" style="display:none">
         <div class="modal-card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
@@ -175,7 +159,6 @@ export class HudAndMenus {
     this.missionBanner = this.root.querySelector('#mission-banner')!;
     this.slangEl = this.root.querySelector('#slang-toast')!;
     this.subtitleEl = this.root.querySelector('#subtitle-box')!;
-    this.titleOverlay = this.root.querySelector('#title-overlay')!;
     this.pauseModal = this.root.querySelector('#pause-modal')!;
     this.phoneShell = this.root.querySelector('#phone-shell')!;
     this.wheelOverlay = this.root.querySelector('#wheel-overlay')!;
@@ -195,25 +178,6 @@ export class HudAndMenus {
   }
 
   private bindEvents() {
-    const startWith = (mode: 'new' | 'continue' | 'freeroam') => {
-      this.audio.unlock();
-      this.titleOverlay.style.display = 'none';
-      this.isTitleOpen = false;
-      this.onStartPlay(mode);
-    };
-    this.root.querySelector('#btn-new-story')!.addEventListener('click', () => startWith('new'));
-    this.root.querySelector('#btn-continue')!.addEventListener('click', () => startWith('continue'));
-    this.root.querySelector('#btn-free-roam')!.addEventListener('click', () => startWith('freeroam'));
-
-    this.root.querySelector('#btn-quality-title')!.addEventListener('click', (e) => {
-      const order: GraphicsQuality[] = ['mobile', 'low', 'medium', 'high', 'ultra'];
-      const next = order[(order.indexOf(this.save.quality) + 1) % order.length];
-      this.save.quality = next;
-      this.onQualityChange(next);
-      this.onSave();
-      (e.target as HTMLElement).textContent = `QUALITY: ${next.toUpperCase()}`;
-    });
-
     this.root.querySelector('#btn-resume')!.addEventListener('click', () => this.setPaused(false));
     this.root.querySelectorAll('[data-qual]').forEach(b => b.addEventListener('click', () => {
       const q = b.getAttribute('data-qual') as GraphicsQuality;

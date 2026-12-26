@@ -2,6 +2,8 @@ export type GraphicsQuality = 'mobile' | 'low' | 'medium' | 'high' | 'ultra';
 export type WeatherMode = 'clear' | 'golden' | 'rain' | 'snow';
 export type WeaponId = 'fists' | 'pistol' | 'smg' | 'rifle' | 'shotgun' | 'sniper' | 'sticky' | 'grappler';
 export type VehicleKind =
+  | 'ambassador'
+  | 'snowmobile'
   | 'sumo'
   | 'supercar'
   | 'suv'

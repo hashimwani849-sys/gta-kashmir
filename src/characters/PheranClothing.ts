@@ -5,6 +5,8 @@ export interface PheranStyle {
   fabricColor: number;
   tillaColor: number;
   hasKarakuli: boolean;
+  hasBeanieGoggles?: boolean;
+  hasAviators?: boolean;
   hasShawl: boolean;
   hasKangri: boolean;
   isFemale: boolean;
@@ -14,9 +16,10 @@ export interface PheranStyle {
 const PHERAN_PALETTE = [
   { name: 'Charcoal Tweed', hex: 0x374151, css: '#374151' },
   { name: 'Kashmiri Maroon', hex: 0x6b1d28, css: '#6b1d28' },
+  { name: 'Olive Wool', hex: 0x3f4a3c, css: '#3f4a3c' },
   { name: 'Forest Pine', hex: 0x1e4d3b, css: '#1e4d3b' },
   { name: 'Midnight Navy', hex: 0x1e3252, css: '#1e3252' },
-  { name: 'Camel Pashmina', hex: 0x9c7248, css: '#9c7248' },
+  { name: 'Brown Wool', hex: 0x5c4738, css: '#5c4738' },
   { name: 'Warm Cream', hex: 0xd6cbb8, css: '#d6cbb8' },
 ];
 
@@ -138,8 +141,14 @@ export function attachKashmiriPheran(targetRoot: THREE.Object3D, style: PheranSt
     pheranGroup.add(shawl);
   }
 
-  // Karakuli fur cap or female headscarf/dupatta
-  if (style.hasKarakuli && !style.isFemale) {
+  // Karakuli fur cap, knit beanie + ski goggles, aviators, or female headscarf
+  if (style.hasBeanieGoggles && !style.isFemale) {
+    const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.142, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 }));
+    beanie.position.set(0, 1.72, -0.01);
+    const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.055, 0.06), new THREE.MeshPhysicalMaterial({ color: 0x0f172a, clearcoat: 1, roughness: 0.1 }));
+    goggles.position.set(0, 1.74, 0.11);
+    pheranGroup.add(beanie, goggles);
+  } else if (style.hasKarakuli && !style.isFemale) {
     const furMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.96 });
     const karakuli = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.145, 0.11, 14), furMat);
     karakuli.position.set(0, 1.78, 0);
@@ -151,6 +160,15 @@ export function attachKashmiriPheran(targetRoot: THREE.Object3D, style: PheranSt
     scarf.position.set(0, 1.66, -0.02);
     scarf.rotation.x = -0.25;
     pheranGroup.add(scarf);
+  }
+  if (style.hasAviators && !style.isFemale) {
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x09090b, roughness: 0.06, clearcoat: 1 });
+    for (const gx of [-0.042, 0.042]) {
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.01, 10), glassMat);
+      lens.rotation.x = Math.PI / 2;
+      lens.position.set(gx, 1.68, 0.135);
+      pheranGroup.add(lens);
+    }
   }
 
   // Tucked Kangri (woven willow firepot with subtle ember glow)

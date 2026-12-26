@@ -43,17 +43,19 @@ export class VehicleManager {
     this.factory = new VehicleFactory(ferrari);
 
     const fleet: { kind: VehicleKind; name: string; x: number; z: number; yaw: number; color: number }[] = [
-      { kind: 'sumo', name: 'Tata Sumo Tourist Taxi', x: 14, z: 248, yaw: 0.25, color: 0xf8fafc },
+      { kind: 'ambassador', name: 'Black Hindustan Ambassador', x: 8, z: 244, yaw: 0.25, color: 0x111827 },
+      { kind: 'sumo', name: 'Tata Sumo Tourist Taxi', x: 18, z: 254, yaw: 0.25, color: 0xf8fafc },
       { kind: 'sumo', name: 'Tata Sumo Gold Cab', x: -24, z: 274, yaw: -1.4, color: 0xfacc15 },
+      { kind: 'auto', name: 'Kashmir Yellow/Black Auto-Rickshaw', x: -222, z: 730, yaw: 0.65, color: 0xfacc15 },
+      { kind: 'snowmobile', name: 'Camo Gulmarg Snowmobile', x: 1680, z: -1620, yaw: 0.4, color: 0x3f4a3c },
+      { kind: 'snowmobile', name: 'Dal Gate Snowmobile', x: 924, z: -115, yaw: 0.2, color: 0x3f4a3c },
       { kind: 'supercar', name: 'Kashmir Ferrari GT', x: 315, z: 222, yaw: 0.4, color: 0xdc2626 },
       { kind: 'suv', name: 'Kashmir 4x4 Scorpio', x: -455, z: 290, yaw: 1.5, color: 0x1e293b },
       { kind: 'hatchback', name: 'Valley Alto 800', x: 35, z: 268, yaw: 1.2, color: 0x94a3b8 },
-      { kind: 'auto', name: 'Srinagar Auto-Rickshaw', x: -12, z: 235, yaw: 0.7, color: 0x16a34a },
       { kind: 'police', name: 'J&K Police Bolero', x: -58, z: 242, yaw: 0.4, color: 0xf8fafc },
       { kind: 'swat', name: 'SWAT Tactical Van', x: -1120, z: -650, yaw: 0.2, color: 0x0f172a },
       { kind: 'armored', name: 'Armored Cash Van', x: -240, z: 540, yaw: 0.0, color: 0x475569 },
-      { kind: 'cruiser', name: 'Royal Enfield Bullet 350', x: 8, z: 232, yaw: 0.9, color: 0x111827 },
-      { kind: 'superbike', name: 'Boulevard Superbike', x: 928, z: -135, yaw: -0.4, color: 0x2563eb },
+      { kind: 'cruiser', name: 'Royal Enfield Bullet 350', x: -10, z: 235, yaw: 0.9, color: 0x111827 },
       { kind: 'shikara', name: 'Dal Lake Motor-Shikara', x: 1025, z: -165, yaw: 0.6, color: 0x78350f },
       { kind: 'chopper', name: 'Zabarwan Helicopter', x: 850, z: 260, yaw: 0.0, color: 0x1d4ed8 },
     ];

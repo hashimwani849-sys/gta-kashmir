@@ -22,37 +22,47 @@ async function testViewport(browser, name, viewport, isMobile) {
   };
 
   await page.goto('http://127.0.0.1:4179/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-  await page.waitForFunction(() => Boolean(window.__GTA_DEBUG__), { timeout: 30000 });
+  await page.waitForFunction(() => Boolean(window.__GTA_DEBUG__ && window.__GTA_QA__), { timeout: 30000 });
+
+  // Inspect all 4 cleaned GTA V opening slides (zero watermarks, zero double loading bars)
+  for (let s = 0; s < 4; s++) {
+    await page.evaluate((idx) => window.__GTA_QA__?.jumpToOpeningSlide(idx), s);
+    await wait(550);
+    await shot(`${name}_opening_slide${s + 1}.png`);
+  }
+
+  // Drop into Lal Chowk -> Ambassador -> Gulmarg Snowmobile -> KashPhone -> Dal Lake -> Credits
+  await page.evaluate(() => window.__GTA_QA__?.dropIntoLalChowk());
   await wait(800);
-  await shot(`${name}_01_title.png`);
+  await shot(`${name}_lal_chowk.png`);
 
-  await page.click('#btn-new-story');
-  await wait(900);
-  await shot(`${name}_02_prologue_lal_chowk.png`);
+  await page.evaluate(() => window.__GTA_QA__?.spawnAmbassadorAndSumo());
+  await wait(600);
+  await shot(`${name}_ambassador.png`);
 
-  await page.evaluate(() => window.__GTA_QA__?.spawnSumoAtLalChowk());
-  await wait(700);
-  await shot(`${name}_03_tata_sumo.png`);
+  await page.evaluate(() => window.__GTA_QA__?.spawnSnowmobileRidge());
+  await wait(600);
+  await shot(`${name}_gulmarg_snowmobile.png`);
 
   await page.evaluate(() => window.__GTA_QA__?.openPhone());
-  await wait(500);
-  await shot(`${name}_04_kashgram_phone.png`);
+  await wait(450);
+  await shot(`${name}_kashgram_phone.png`);
   await page.evaluate(() => window.__GTA_QA__?.openPhone());
 
   await page.evaluate(() => window.__GTA_QA__?.viewDalLake());
-  await wait(700);
-  await shot(`${name}_05_dal_lake.png`);
+  await wait(650);
+  await shot(`${name}_dal_lake.png`);
 
   await page.evaluate(() => window.__GTA_QA__?.triggerFinaleCredits());
-  await wait(600);
-  await shot(`${name}_06_ending_credits.png`);
+  await wait(550);
+  await shot(`${name}_ending_credits.png`);
 
   const dbg = await page.evaluate(() => window.__GTA_DEBUG__);
   console.log(`[QA ${name}]`, JSON.stringify(dbg));
   await ctx.close();
 
   if (!dbg || dbg.hasNaN) throw new Error(`${name}: NaN telemetry`);
-  if (dbg.pedsAnimated < 10 || dbg.vehiclesCount < 12) throw new Error(`${name}: Missing animated NPCs or 12-vehicle fleet`);
+  if (dbg.pedsAnimated < 10 || dbg.vehiclesCount < 14) throw new Error(`${name}: Missing NPCs or 15-vehicle fleet`);
   if (errors.length) throw new Error(`${name} console errors: ${errors.join(' | ')}`);
   if (failed.length) throw new Error(`${name} 404s: ${failed.join(' | ')}`);
 }

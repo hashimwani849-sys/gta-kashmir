@@ -7,19 +7,19 @@ import type { KashmiriHumanFactory, RiggedHumanInstance } from '../characters/Ka
 
 export const PROTAGONISTS: Record<ProtagonistId, ProtagonistDef> = {
   ayaan: {
-    id: 'ayaan', name: 'Ayaan', home: 'Rajbagh', role: 'Sumo & Street Drift Driver',
-    specialName: 'Driving Bullet-Time', pheranColor: 0x1e3252, tillaColor: 0xfbbf24,
+    id: 'ayaan', name: 'Ayaan', home: 'Dal Lake / Rajbagh', role: 'Ambassador & Sumo Driver',
+    specialName: 'Driving Bullet-Time', pheranColor: 0x374151, tillaColor: 0xfbbf24,
     skinHex: '#e7bfa3', hasBeard: true, hasKarakuli: false, spawnX: 4, spawnZ: 250,
   },
   zaid: {
-    id: 'zaid', name: 'Zaid', home: 'Dal Gate', role: 'Ex-Security Enforcer',
-    specialName: 'Dead-Eye Combat Slow-Mo', pheranColor: 0x374151, tillaColor: 0xfbbf24,
-    skinHex: '#dfb190', hasBeard: true, hasKarakuli: true, spawnX: 910, spawnZ: -125,
+    id: 'zaid', name: 'Zaid', home: 'Gulmarg / Dal Gate', role: 'Snowmobile Enforcer',
+    specialName: 'Dead-Eye Combat Slow-Mo', pheranColor: 0x3f4a3c, tillaColor: 0xd97706,
+    skinHex: '#dfb190', hasBeard: true, hasKarakuli: false, spawnX: 910, spawnZ: -125,
   },
   tariq: {
-    id: 'tariq', name: 'Tariq', home: 'Downtown Srinagar', role: 'Fearless Wildcard',
-    specialName: 'Fury Rampage', pheranColor: 0x6b1d28, tillaColor: 0xfef08a,
-    skinHex: '#d4a07d', hasBeard: false, hasKarakuli: false, spawnX: -230, spawnZ: 735,
+    id: 'tariq', name: 'Tariq', home: 'Old City Srinagar', role: 'Auto-Rickshaw Wildcard',
+    specialName: 'Fury Rampage', pheranColor: 0x5c4738, tillaColor: 0xfef08a,
+    skinHex: '#d4a07d', hasBeard: true, hasKarakuli: false, spawnX: -230, spawnZ: 735,
   },
 };
 
@@ -102,6 +102,8 @@ export class PlayerController {
         fabricColor: def.pheranColor,
         tillaColor: def.tillaColor,
         hasKarakuli: def.hasKarakuli,
+        hasAviators: id === 'ayaan' || id === 'tariq',
+        hasBeanieGoggles: id === 'zaid',
         hasKangri: id === 'ayaan',
       });
       rig.group.position.copy(this.positions[id]);

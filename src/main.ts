@@ -15,6 +15,7 @@ import { CampaignManager } from './missions/CampaignManager';
 import { KashmirMemesEngine } from './kashmir/KashmiriMemes';
 import { KashmirWorldEvents } from './kashmir/KashmirWorldEvents';
 import { HudAndMenus } from './ui/HudAndMenus';
+import { OpeningSequence } from './ui/OpeningSequence';
 
 const SAVE_KEY = 'gta_kashmir_complete_save_v1';
 
@@ -34,7 +35,18 @@ function loadSave(): SaveState {
 }
 
 async function boot() {
-  try { await RAPIER.init(); } catch { /* graceful physics fallback */ }
+  const hudRoot = document.getElementById('hud-root')!;
+  let pendingPlayMode: 'new' | 'continue' | 'freeroam' | null = null;
+  let hudRef: HudAndMenus | null = null;
+
+  const opening = new OpeningSequence(
+    document.body,
+    (mode) => { pendingPlayMode = mode; },
+    () => { if (hudRef) hudRef.setPaused(true); }
+  );
+  opening.setProgress(8, 'Initializing Physics & Srinagar Map...');
+
+  try { await RAPIER.init(); } catch { /* fallback */ }
   const [mapRes, hmRes] = await Promise.all([
     fetch('./data/kashmir_map.json'),
     fetch('./data/kashmir_heightmap.json'),
@@ -42,6 +54,7 @@ async function boot() {
   const mapData = (await mapRes.json()) as KashmirMapData;
   const hmData = (await hmRes.json()) as KashmirHeightmap;
   const save = loadSave();
+  opening.setProgress(28, 'Streaming Dal Lake & Ghanta Ghar...');
 
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
@@ -53,7 +66,6 @@ async function boot() {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.3, 4200);
-
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bloomPass = new EffectPass(camera, new BloomEffect({ luminanceThreshold: 0.85, intensity: 0.45 }));
@@ -63,13 +75,16 @@ async function boot() {
   const world = new WorldBuilder(scene, renderer, mapData, hmData);
   await world.buildAll();
   world.setTimeAndWeather(save.timeOfDay, save.weather);
+  opening.setProgress(54, 'Sculpting Kashmiri Faces & Pherans...');
 
   const humans = new KashmiriHumanFactory();
   await humans.loadModels();
+  opening.setProgress(76, 'Tuning Ambassador, Sumo & Snowmobile...');
 
   const pathfinder = new RoadPathfinder(mapData);
   const vehicles = new VehicleManager(scene, world, audio);
   await vehicles.initFleet();
+  opening.setProgress(92, 'Populating Lal Chowk & Dal Gate...');
 
   const memes = new KashmirMemesEngine();
   const events = new KashmirWorldEvents(scene, world, humans, memes);
@@ -111,19 +126,12 @@ async function boot() {
   applyQuality(save.quality);
 
   const executeCheat = (code: string): string => {
-    if (code === 'SUMO') {
-      const v = vehicles.spawnVehicle('sumo', 'Custom Tata Sumo', player.pos.x + 4, player.pos.z + 4, 0, 0xfacc15);
-      v.passengers = 12;
-      return 'CHEAT: Overloaded Tata Sumo Spawned!';
-    }
-    if (code === 'CHOPPER') {
-      vehicles.spawnVehicle('chopper', 'Zabarwan Chopper', player.pos.x + 6, player.pos.z + 6, 0, 0x1d4ed8);
-      return 'CHEAT: Helicopter Spawned!';
-    }
-    if (code === 'SUPERCAR') {
-      vehicles.spawnVehicle('supercar', 'Ferrari GT', player.pos.x + 5, player.pos.z + 5, 0, 0xdc2626);
-      return 'CHEAT: Supercar Spawned!';
-    }
+    if (code === 'AMBASSADOR') { vehicles.spawnVehicle('ambassador', 'Black Ambassador', player.pos.x + 4, player.pos.z + 4, 0, 0x111827); return 'CHEAT: Black Hindustan Ambassador Spawned!'; }
+    if (code === 'SNOWMOBILE') { vehicles.spawnVehicle('snowmobile', 'Camo Snowmobile', player.pos.x + 4, player.pos.z + 4, 0, 0x3f4a3c); return 'CHEAT: Gulmarg Snowmobile Spawned!'; }
+    if (code === 'AUTO') { vehicles.spawnVehicle('auto', 'Kashmir Auto-Rickshaw', player.pos.x + 4, player.pos.z + 4, 0, 0xfacc15); return 'CHEAT: Yellow/Black Auto-Rickshaw Spawned!'; }
+    if (code === 'SUMO') { const v = vehicles.spawnVehicle('sumo', 'Custom Tata Sumo', player.pos.x + 4, player.pos.z + 4, 0, 0xfacc15); v.passengers = 12; return 'CHEAT: Overloaded Tata Sumo Spawned!'; }
+    if (code === 'CHOPPER') { vehicles.spawnVehicle('chopper', 'Zabarwan Chopper', player.pos.x + 6, player.pos.z + 6, 0, 0x1d4ed8); return 'CHEAT: Helicopter Spawned!'; }
+    if (code === 'SUPERCAR') { vehicles.spawnVehicle('supercar', 'Ferrari GT', player.pos.x + 5, player.pos.z + 5, 0, 0xdc2626); return 'CHEAT: Supercar Spawned!'; }
     if (code === 'BLACKOUT') { events.triggerPddBlackout(() => {}); return 'CHEAT: PDD Power Grid Toggled!'; }
     if (code === 'SNOW') { world.setTimeAndWeather(15, 'snow'); save.weather = 'snow'; return 'CHEAT: Chillai Kalan Snow Activated!'; }
     if (code === 'NOONCHAI') { player.hp = 100; player.armor = 100; return 'CHEAT: Samovar Noon Chai Restored HP + Armor!'; }
@@ -136,29 +144,41 @@ async function boot() {
   };
 
   const hud = new HudAndMenus(
-    document.getElementById('hud-root')!,
-    mapData, pathfinder, world, audio, save, campaign, wanted, memes, events, player, persist,
-    (mode) => {
-      campaign.campaignPhase = 'playing';
-      if (mode === 'new') {
-        save.missionIndex = 0; campaign.missionIndex = 0; campaign.completed.clear();
-        campaign.startMissionById('m0_prologue', player, wanted, events);
-      } else if (mode === 'continue') {
-        campaign.startNextCampaignMission(player, wanted, events);
-      }
-    },
-    applyQuality,
-    executeCheat
+    hudRoot, mapData, pathfinder, world, audio, save, campaign, wanted, memes, events, player, persist,
+    () => {}, applyQuality, executeCheat
   );
+  hudRef = hud;
+  opening.setProgress(100, 'Loading Story Mode...');
 
-  // Keyboard & Pointer controls
+  // 3-Step Satellite Sky-Drop state
+  let skyDropActive = false;
+  let skyDropTimer = 0;
+  let skyDropStepSound = 0;
+
+  const beginGameplay = (mode: 'new' | 'continue' | 'freeroam', skipDrop = false) => {
+    audio.unlock();
+    hud.isTitleOpen = false;
+    campaign.campaignPhase = 'playing';
+    if (mode === 'new') {
+      save.missionIndex = 0; campaign.missionIndex = 0; campaign.completed.clear();
+      campaign.startMissionById('m0_prologue', player, wanted, events);
+    } else if (mode === 'continue') {
+      campaign.startNextCampaignMission(player, wanted, events);
+    }
+    if (!skipDrop) {
+      skyDropActive = true;
+      skyDropTimer = 0;
+      skyDropStepSound = 0;
+      opening.playDropStepAudio();
+    }
+  };
+
   window.addEventListener('keydown', (e) => {
     if (hud.isTitleOpen) return;
     if (e.code === 'Escape' || e.code === 'KeyM') { hud.setPaused(!hud.isPaused); return; }
     if (e.code === 'KeyP') { hud.togglePhone(); return; }
     if (e.code === 'Tab') { e.preventDefault(); hud.toggleWeaponWheel(); return; }
     if (hud.isPaused || hud.isPhoneOpen || hud.isWheelOpen) return;
-
     player.keys.add(e.code);
     if (e.code === 'KeyF' || e.code === 'KeyE') player.toggleVehicle();
     if (e.code === 'KeyR') player.reload();
@@ -203,27 +223,27 @@ async function boot() {
     composer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  // Expose QA hooks
   (window as unknown as Record<string, unknown>).__GTA_QA__ = {
-    startStory() { (document.getElementById('btn-new-story') as HTMLElement)?.click(); },
-    openPhone() { hud.togglePhone(); },
-    spawnSumoAtLalChowk() {
-      const sumo = vehicles.vehicles.find(v => v.kind === 'sumo');
-      if (sumo) {
-        sumo.pos.set(12, 0, 250);
-        sumo.passengers = 12;
-        player.activeVehicle = sumo;
+    jumpToOpeningSlide(idx: number) { opening.jumpToSlidesForQA(idx); },
+    dropIntoLalChowk() { opening.triggerPlay('new'); beginGameplay('new', true); },
+    spawnAmbassadorAndSumo() {
+      const amb = vehicles.vehicles.find(v => v.kind === 'ambassador');
+      if (amb) { amb.pos.set(8, 0, 248); player.activeVehicle = amb; if (player.activeRig) player.activeRig.group.visible = false; }
+    },
+    spawnSnowmobileRidge() {
+      const sm = vehicles.vehicles.find(v => v.kind === 'snowmobile');
+      if (sm) {
+        sm.pos.set(1680, world.sampleTerrainHeight(1680, -1620), -1620);
+        player.switchProtagonist('zaid');
+        player.activeVehicle = sm;
         if (player.activeRig) player.activeRig.group.visible = false;
       }
     },
     viewDalLake() {
       const boat = vehicles.vehicles.find(v => v.kind === 'shikara');
-      if (boat) {
-        boat.pos.set(1240, 0.05, -520);
-        player.activeVehicle = boat;
-        if (player.activeRig) player.activeRig.group.visible = false;
-      }
+      if (boat) { boat.pos.set(1240, 0.05, -520); player.activeVehicle = boat; if (player.activeRig) player.activeRig.group.visible = false; }
     },
+    openPhone() { hud.togglePhone(); },
     triggerFinaleCredits() {
       campaign.triggerEnding('zindabad_kashmir', player, wanted, audio, memes, (rew, end) => {
         save.cash += rew; save.endingChosen = end; save.grapplerUnlocked = true; persist();
@@ -243,11 +263,29 @@ async function boot() {
     const elapsed = now / 1000;
     const winterMode = save.weather === 'snow';
 
+    if (pendingPlayMode) {
+      const mode = pendingPlayMode;
+      pendingPlayMode = null;
+      beginGameplay(mode, false);
+    }
+
     if (hud.isTitleOpen) {
-      const a = elapsed * 0.16;
-      camera.position.set(Math.cos(a) * 90, 34, 260 + Math.sin(a) * 90);
+      const a = elapsed * 0.14;
+      camera.position.set(Math.cos(a) * 110, 48, 260 + Math.sin(a) * 110);
       camera.lookAt(0, 12, 260);
       world.update(dt, elapsed, new THREE.Vector3(0, 0, 260));
+    } else if (skyDropActive) {
+      // Exact GTA V 3-step downward satellite sky-drop over Srinagar
+      skyDropTimer += rawDt;
+      const alt = skyDropTimer < 0.45 ? 360
+        : skyDropTimer < 0.85 ? 145
+        : skyDropTimer < 1.25 ? 58
+        : Math.max(2.6, 58 - (skyDropTimer - 1.25) * 90);
+      if (skyDropTimer > 0.45 && skyDropStepSound < 1) { skyDropStepSound = 1; opening.playDropStepAudio(); }
+      if (skyDropTimer > 0.85 && skyDropStepSound < 2) { skyDropStepSound = 2; opening.playDropStepAudio(); }
+      camera.position.set(player.pos.x, alt, player.pos.z + Math.max(5.5, alt * 0.12));
+      camera.lookAt(player.pos.x, player.pos.y + 1.5, player.pos.z);
+      if (skyDropTimer >= 1.95) skyDropActive = false;
     } else if (campaign.campaignPhase === 'credits') {
       const a = elapsed * 0.18;
       camera.position.set(450 + Math.cos(a) * 650, 95, -150 + Math.sin(a) * 650);
@@ -270,16 +308,8 @@ async function boot() {
       wanted.update(
         dt, elapsed, player, save.englishSlangMeanings,
         m => hud.showSlangToast(m),
-        () => {
-          player.hp = 100; player.activeVehicle = null;
-          if (player.activeRig) player.activeRig.group.visible = true;
-          player.pos.set(-880, 0, -165); save.cash = Math.max(0, save.cash - 500); persist();
-        },
-        () => {
-          player.hp = 100; player.activeVehicle = null;
-          if (player.activeRig) player.activeRig.group.visible = true;
-          player.pos.set(-1150, 0, -660); save.cash = Math.max(0, save.cash - 1000); persist();
-        }
+        () => { player.hp = 100; player.activeVehicle = null; if (player.activeRig) player.activeRig.group.visible = true; player.pos.set(-880, 0, -165); save.cash = Math.max(0, save.cash - 500); persist(); },
+        () => { player.hp = 100; player.activeVehicle = null; if (player.activeRig) player.activeRig.group.visible = true; player.pos.set(-1150, 0, -660); save.cash = Math.max(0, save.cash - 1000); persist(); }
       );
       campaign.update(
         dt, elapsed, player, wanted, audio, events, memes,

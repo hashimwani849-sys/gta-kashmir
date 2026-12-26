@@ -229,5 +229,13 @@
       "license": "MIT/Apache-2.0",
       "path": "./assets/icons/camera.svg"
     }
+  ],
+  "photos": [
+    {
+      "key": "gulmarg_snow",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Abandoned_Gulmarg_Hotel.jpg/1280px-Abandoned_Gulmarg_Hotel.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "path": "./assets/photos/gulmarg_snow.jpg",
+      "license": "Wikimedia CC"
+    }
   ]
 }

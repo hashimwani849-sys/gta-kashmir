@@ -39,9 +39,11 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install Python deps & extract live OSM Kashmir map + assets
+      - name: Install Python deps, clean 4 opening slides & fetch Kashmir map/assets
         run: |
-          pip install -q requests
+          pip install -q requests opencv-python-headless pillow numpy
+          python3 scripts/prep_opening_screens.py
+          python3 scripts/fetch_internet_assets.py
           python3 - << 'PY'
           import json, subprocess
           from pathlib import Path
@@ -50,9 +52,6 @@ jobs:
           if roads < 50:
               subprocess.run(["python3", "scripts/fetch_kashmir_map.py"], check=True)
           PY
-          if [ ! -f public/assets/manifest.json ]; then
-            python3 scripts/fetch_real_models.py
-          fi
 
       - name: Install Node dependencies & Build
         run: |

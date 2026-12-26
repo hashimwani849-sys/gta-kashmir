@@ -1,0 +1,9 @@
+{
+  "has_rembg": false,
+  "slides": [
+    { "id": "slide1", "clean": "./assets/opening/raw/slide1.png", "parallax": false },
+    { "id": "slide2", "clean": "./assets/opening/raw/slide2.png", "parallax": false },
+    { "id": "slide3", "clean": "./assets/opening/raw/slide3.png", "parallax": false },
+    { "id": "slide4", "clean": "./assets/opening/raw/slide4.png", "parallax": false }
+  ]
+}

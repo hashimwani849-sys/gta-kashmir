@@ -382,11 +382,15 @@ def build_heightmap(roads):
                 elif d < 150.0:
                     t = (d - 40.0) / 110.0
                     h *= 0.5 - 0.5 * math.cos(math.pi * t)
-            # Scenic Pir Panjal / Zabarwan horizon ring
+            # Scenic Pir Panjal / Zabarwan horizon + Accessible Gulmarg Snow Ridge sector (NE corner)
             if x_m > 1650.0:
                 h = max(h, (x_m - 1650.0) * 0.24 + 32.0 * math.sin(z_m * 0.004))
             if z_m < -1550.0:
                 h = max(h, (-z_m - 1550.0) * 0.22 + 28.0 * math.cos(x_m * 0.004))
+            # Smooth climbable snow trail ramp from Boulevard Road (1350, -1050) up to Gulmarg Ridge (1800, -1750)
+            if 1250.0 <= x_m <= 2150.0 and -2050.0 <= z_m <= -1100.0:
+                slope_t = max(0.0, min(1.0, (-z_m - 1100.0) / 800.0))
+                h = max(h, slope_t * 68.0)
             heights[iz * GRID + ix] = round(h, 2)
 
     return {"gridSize": GRID, "halfWidth": HALF_W, "halfDepth": HALF_D, "heights": heights}
@@ -412,6 +416,7 @@ def main():
         {"id": "trc_market", "name": "TRC / Sunday Market", "x": 460.0, "z": 245.0, "kind": "market"},
         {"id": "kashmir_customs", "name": "Kashmir Customs Garage", "x": 310.0, "z": 225.0, "kind": "garage"},
         {"id": "helipad", "name": "Zabarwan Helipad", "x": 850.0, "z": 260.0, "kind": "helipad"},
+        {"id": "gulmarg_ridge", "name": "Gulmarg / Zabarwan Snow Ridge", "x": 1720.0, "z": -1680.0, "kind": "snow"},
     ]
     for p in osm_pois:
         nm = p["name"].lower()

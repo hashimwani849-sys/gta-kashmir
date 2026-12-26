@@ -190,6 +190,74 @@ export class VehicleFactory {
       return { group, bodyPivot, wheels, rotor, brakeMat, paintMat, isBoat: false, isHeli: true };
     }
 
+    if (kind === 'ambassador') {
+      // Classic Rounded Black Hindustan Ambassador (sculpted dome hood, curved fenders, chrome grille & round headlamps)
+      const ambPts: [number, number][] = [
+        [-2.15, 0.34], [2.15, 0.34], [2.22, 0.72], [1.95, 0.96], [1.05, 1.02],
+        [0.52, 1.48], [-0.72, 1.48], [-1.52, 0.98], [-2.12, 0.84]
+      ];
+      const shell = new THREE.Mesh(createExtrudedProfile(ambPts, 1.66, 0.14), paintMat);
+      shell.position.y = 0.88;
+      const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.42, 1.5), glassMat);
+      cabGlass.position.set(0, 1.24, -0.15);
+      // Iconic horizontal chrome grille + front/rear chrome bumpers
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.3, 0.14), chromeMat);
+      grille.position.set(0, 0.68, 2.22);
+      const bF = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.82, 10), chromeMat);
+      bF.rotation.z = Math.PI / 2; bF.position.set(0, 0.4, 2.28);
+      const bR = bF.clone(); bR.position.z = -2.24;
+      bodyPivot.add(shell, cabGlass, grille, bF, bR);
+
+      for (const sx of [-0.66, 0.66]) {
+        const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 14), headMat);
+        hl.rotation.x = Math.PI / 2; hl.position.set(sx, 0.82, 2.16);
+        const ind = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), fogMat);
+        ind.position.set(sx, 0.62, 2.2);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.08), brakeMat);
+        tl.position.set(sx, 0.78, -2.18);
+        bodyPivot.add(hl, ind, tl);
+      }
+      const plateTex = makeDecalTex([plateText], '#f8fafc', '#111827', 256, 56);
+      plateMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.16), new THREE.MeshBasicMaterial({ map: plateTex }));
+      plateMesh.position.set(0, 0.46, 2.31);
+      bodyPivot.add(plateMesh);
+
+      for (const [x, z] of [[-0.86, 1.32], [0.86, 1.32], [-0.86, -1.32], [0.86, -1.32]]) {
+        const w = makeWheelMesh(0.36, 0.24);
+        w.position.set(x, 0.36, z);
+        group.add(w);
+        wheels.push(w);
+      }
+      group.add(makeContactShadow(2.2, 4.6));
+      return { group, bodyPivot, wheels, brakeMat, paintMat, plateMesh, isBoat: false, isHeli: false };
+    }
+
+    if (kind === 'snowmobile') {
+      // Camo Mountain Snowmobile (dual front skis, rear rubber track, windshield, rear rack + duffle bag)
+      const cowlPts: [number, number][] = [[-1.35, 0.42], [0.95, 0.42], [1.45, 0.76], [0.75, 1.05], [-0.35, 0.92], [-1.3, 0.85]];
+      const cowl = new THREE.Mesh(createExtrudedProfile(cowlPts, 0.72, 0.08), paintMat);
+      cowl.position.y = 0.72;
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.42, 0.05), glassMat);
+      windshield.position.set(0, 1.18, 0.72);
+      windshield.rotation.x = -0.55;
+      const track = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 1.45), trimMat);
+      track.position.set(0, 0.22, -0.65);
+      const duffle = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.4, 6, 10), new THREE.MeshStandardMaterial({ color: 0x4b5320, roughness: 0.9 }));
+      duffle.rotation.z = Math.PI / 2;
+      duffle.position.set(0, 1.02, -1.05);
+      bodyPivot.add(cowl, windshield, track, duffle);
+      for (const sx of [-0.52, 0.52]) {
+        const ski = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 1.25), trimMat);
+        ski.position.set(sx, 0.08, 1.18);
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.55, 8), chromeMat);
+        strut.position.set(sx * 0.78, 0.34, 1.05);
+        strut.rotation.z = sx > 0 ? -0.35 : 0.35;
+        bodyPivot.add(ski, strut);
+      }
+      group.add(makeContactShadow(1.3, 2.9));
+      return { group, bodyPivot, wheels, brakeMat, paintMat, isBoat: false, isHeli: false };
+    }
+
     if (kind === 'cruiser' || kind === 'superbike') {
       const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.55, 6, 12), paintMat);
       tank.rotation.x = Math.PI / 2;
@@ -217,15 +285,17 @@ export class VehicleFactory {
     }
 
     if (kind === 'auto') {
-      const bodyPts: [number, number][] = [[-1.15, 0.25], [1.15, 0.25], [1.22, 0.95], [0.65, 1.78], [-1.1, 1.78]];
-      const cabin = new THREE.Mesh(createExtrudedProfile(bodyPts, 1.32, 0.07), paintMat);
+      const bodyPts: [number, number][] = [[-1.18, 0.25], [1.18, 0.25], [1.24, 0.95], [0.68, 1.78], [-1.12, 1.78]];
+      const cabin = new THREE.Mesh(createExtrudedProfile(bodyPts, 1.34, 0.07), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }));
       cabin.position.y = 1.02;
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 1.9), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 }));
-      canopy.position.set(0, 1.92, -0.15);
-      const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.1, 10), headMat);
+      const frontCowling = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.72, 0.65), paintMat);
+      frontCowling.position.set(0, 0.68, 0.98);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.82, 1.95), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 }));
+      canopy.position.set(0, 1.56, -0.18);
+      const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 10), headMat);
       hl.rotation.x = Math.PI / 2;
-      hl.position.set(0, 0.72, 1.25);
-      bodyPivot.add(cabin, canopy, hl);
+      hl.position.set(0, 0.64, 1.34);
+      bodyPivot.add(cabin, frontCowling, canopy, hl);
       const wCoords: [number, number][] = [[0, 1.02], [-0.66, -0.82], [0.66, -0.82]];
       for (const [wx, wz] of wCoords) {
         const w = makeWheelMesh(0.28, 0.16);

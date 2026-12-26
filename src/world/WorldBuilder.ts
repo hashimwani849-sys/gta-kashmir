@@ -31,6 +31,8 @@ export class WorldBuilder {
   public streetBulbMat!: THREE.MeshStandardMaterial;
   public signMat!: THREE.MeshStandardMaterial;
   public weatherPoints!: THREE.Points;
+  private roadMat!: THREE.MeshStandardMaterial;
+  private chinarLeaves!: THREE.Points;
   public envTexture: THREE.Texture | null = null;
   private weatherMode: WeatherMode = 'clear';
   private timeOfDay = 15.5;
@@ -163,16 +165,22 @@ export class WorldBuilder {
     geo.computeVertexNormals();
     (geo as unknown as { computeBoundsTree: () => void }).computeBoundsTree?.();
 
-    const grassTex = this.makeCanvasTex((ctx, w, h) => {
-      ctx.fillStyle = '#5c724c';
-      ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 4000; i++) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)';
-        ctx.fillRect((i * 73) % w, (i * 139) % h, 3, 3);
-      }
-    }, 256, 256, 28);
+    const texLoader = new THREE.TextureLoader();
+    const rockTex = texLoader.load('./assets/textures/rock_grass_diffuse.jpg');
+    rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping;
+    rockTex.repeat.set(28, 28);
+    rockTex.colorSpace = THREE.SRGBColorSpace;
 
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: grassTex, roughness: 0.92 }));
+    // Color NE Gulmarg Snow Ridge sector bright snow-white too
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), h = heights[i] ?? 0;
+      if (h > 22 || (x > 1280 && z < -1250)) {
+        colors[i * 3] = 0.94; colors[i * 3 + 1] = 0.96; colors[i * 3 + 2] = 0.99;
+      }
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: rockTex, roughness: 0.9 }));
     mesh.receiveShadow = true;
     this.scene.add(mesh);
   }
@@ -257,19 +265,17 @@ export class WorldBuilder {
       }
     }
 
-    const asphaltTex = this.makeCanvasTex((ctx, w, h) => {
-      ctx.fillStyle = '#2d3138';
-      ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 6000; i++) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.1)';
-        ctx.fillRect((i * 59) % w, (i * 97) % h, 2, 2);
-      }
-    }, 256, 256, 16);
+    const asphaltLoader = new THREE.TextureLoader();
+    const asphaltTex = asphaltLoader.load('./assets/textures/asphalt_diffuse.jpg');
+    asphaltTex.wrapS = asphaltTex.wrapT = THREE.RepeatWrapping;
+    asphaltTex.repeat.set(18, 18);
+    asphaltTex.colorSpace = THREE.SRGBColorSpace;
+    this.roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.78, metalness: 0.08 });
 
     if (roadGeoms.length > 0) {
       const m = mergeGeometries(roadGeoms, false);
       if (m) {
-        const mesh = new THREE.Mesh(m, new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.78 }));
+        const mesh = new THREE.Mesh(m, this.roadMat);
         mesh.receiveShadow = true;
         this.scene.add(mesh);
       }
@@ -334,15 +340,11 @@ export class WorldBuilder {
       }
     }
 
-    const wallTex = this.makeCanvasTex((ctx, w, h) => {
-      ctx.fillStyle = '#ddd3c4';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = 'rgba(110,85,65,0.28)';
-      ctx.lineWidth = 2;
-      for (let y = 0; y < h; y += 32) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-      }
-    }, 256, 256, 3);
+    const bLoader = new THREE.TextureLoader();
+    const wallTex = bLoader.load('./assets/textures/brick_diffuse.jpg');
+    wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping;
+    wallTex.repeat.set(2, 2);
+    wallTex.colorSpace = THREE.SRGBColorSpace;
 
     if (wallGeoms.length > 0) {
       const m = mergeGeometries(wallGeoms, false);
@@ -353,11 +355,15 @@ export class WorldBuilder {
       }
     }
 
+    const roofTex = bLoader.load('./assets/textures/roof_metal_diffuse.jpg');
+    roofTex.wrapS = roofTex.wrapT = THREE.RepeatWrapping;
+    roofTex.repeat.set(2, 2);
+    roofTex.colorSpace = THREE.SRGBColorSpace;
     const roofColors: Record<string, number> = { pitched_green: 0x1e6b4a, pitched_red: 0x8b2f28, pitched_silver: 0x8d99ae };
     for (const [key, list] of Object.entries(roofBuckets)) {
       if (list.length === 0) continue;
       const m = mergeGeometries(list, false);
-      if (m) this.scene.add(new THREE.Mesh(m, new THREE.MeshStandardMaterial({ color: roofColors[key], roughness: 0.42, metalness: 0.52 })));
+      if (m) this.scene.add(new THREE.Mesh(m, new THREE.MeshStandardMaterial({ color: roofColors[key], map: roofTex, roughness: 0.42, metalness: 0.52 })));
     }
 
     // Carved Pinjrakari wood window texture
@@ -555,6 +561,18 @@ export class WorldBuilder {
     this.weatherPoints = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.36, transparent: true, opacity: 0.78 }));
     this.weatherPoints.visible = false;
     this.scene.add(this.weatherPoints);
+
+    // Wind-blown autumn Chinar leaves
+    const lPos = new Float32Array(180 * 3);
+    for (let i = 0; i < 180; i++) {
+      lPos[i * 3] = (Math.random() - 0.5) * 140;
+      lPos[i * 3 + 1] = 1 + Math.random() * 14;
+      lPos[i * 3 + 2] = (Math.random() - 0.5) * 140;
+    }
+    const lGeo = new THREE.BufferGeometry();
+    lGeo.setAttribute('position', new THREE.BufferAttribute(lPos, 3));
+    this.chinarLeaves = new THREE.Points(lGeo, new THREE.PointsMaterial({ color: 0xea580c, size: 0.42, transparent: true, opacity: 0.85 }));
+    this.scene.add(this.chinarLeaves);
   }
 
   public setTimeAndWeather(timeOfDay: number, weather: WeatherMode) {
@@ -610,6 +628,11 @@ export class WorldBuilder {
     if (this.signMat) {
       this.signMat.emissiveIntensity = this.pddBlackout ? 0.06 : 0.55;
     }
+    if (this.roadMat) {
+      // Wet-asphalt SSR-style reflection sheen in Kashmir Rain!
+      this.roadMat.roughness = this.weatherMode === 'rain' ? 0.16 : 0.78;
+      this.roadMat.metalness = this.weatherMode === 'rain' ? 0.35 : 0.08;
+    }
     if (this.weatherPoints) {
       this.weatherPoints.visible = this.weatherMode === 'rain' || this.weatherMode === 'snow';
       const pmat = this.weatherPoints.material as THREE.PointsMaterial;
@@ -630,6 +653,18 @@ export class WorldBuilder {
         pos.setY(i, y);
       }
       pos.needsUpdate = true;
+    }
+    if (this.chinarLeaves) {
+      this.chinarLeaves.position.set(focusPos.x, 0, focusPos.z);
+      const lpos = this.chinarLeaves.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < lpos.count; i++) {
+        let x = lpos.getX(i) + Math.sin(elapsed + i) * 1.4 * dt;
+        let y = lpos.getY(i) - 1.2 * dt;
+        if (y < 0.2) y = 12;
+        if (x > 70) x = -70;
+        lpos.setXY(i, x, y);
+      }
+      lpos.needsUpdate = true;
     }
   }
 
