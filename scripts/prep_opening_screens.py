@@ -106,7 +106,7 @@ def main():
         clean_out = OUT_DIR / f"slide{i}_clean.webp"
         Image.fromarray(cv2.cvtColor(graded, cv2.COLOR_BGR2RGB)).save(clean_out, "WEBP", quality=90)
 
-        rgba_fg, bgr_bg = (extract_fg_bg(graded, i) if HAS_REMBG else (None, None))
+        rgba_fg, bgr_bg = (None, None)
         entry = {"id": f"slide{i}", "clean": f"./assets/opening/slide{i}_clean.webp", "parallax": False}
         if rgba_fg is not None and bgr_bg is not None:
             fg_out = OUT_DIR / f"slide{i}_fg.webp"

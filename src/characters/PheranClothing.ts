@@ -114,30 +114,30 @@ export function attachKashmiriPheran(targetRoot: THREE.Object3D, style: PheranSt
   const pheranGroup = new THREE.Group();
 
   // Merge Upper tailored chest tunic + skirt + sleeves into 1 draw call!
-  const chestG = new THREE.CylinderGeometry(0.24, 0.29, 0.62, 14);
-  chestG.scale(1.06, 1, 0.78);
+  const chestG = new THREE.CylinderGeometry(0.18, 0.23, 0.58, 14);
+  chestG.scale(1.04, 1, 0.76);
   chestG.translate(0, 1.16, 0);
-  const lsG = new THREE.CylinderGeometry(0.085, 0.115, 0.46, 8);
-  lsG.rotateZ(0.28); lsG.translate(-0.31, 1.18, 0.02);
-  const rsG = new THREE.CylinderGeometry(0.085, 0.115, 0.46, 8);
-  rsG.rotateZ(-0.28); rsG.translate(0.31, 1.18, 0.02);
+  const lsG = new THREE.CylinderGeometry(0.075, 0.1, 0.44, 8);
+  lsG.rotateZ(0.28); lsG.translate(-0.26, 1.16, 0.02);
+  const rsG = new THREE.CylinderGeometry(0.075, 0.1, 0.44, 8);
+  rsG.rotateZ(-0.28); rsG.translate(0.26, 1.16, 0.02);
   const upperMerged = mergeGeometries([chestG.toNonIndexed(), lsG.toNonIndexed(), rsG.toNonIndexed()], false);
   if (upperMerged) pheranGroup.add(new THREE.Mesh(upperMerged, woolMat));
 
   // Flared knee-length Pheran skirt (separately animated for hem sway)
-  const hemGeo = new THREE.CylinderGeometry(0.28, 0.42, 0.62, 16, 1, true);
+  const hemGeo = new THREE.CylinderGeometry(0.23, 0.34, 0.62, 16, 1, true);
   const hemMesh = new THREE.Mesh(hemGeo, woolMat);
   hemMesh.position.y = 0.62;
-  hemMesh.scale.set(1.06, 1, 0.82);
+  hemMesh.scale.set(1.04, 1, 0.8);
   pheranGroup.add(hemMesh);
 
-  // Embroidered Kashmiri Shawl draped over shoulder
+  // Sleek shoulder-hugging Kashmiri Shawl
   if (style.hasShawl) {
-    const shawlMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 });
-    const shawl = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.065, 8, 18), shawlMat);
-    shawl.position.set(0, 1.44, 0);
-    shawl.rotation.x = Math.PI / 2 + 0.18;
-    shawl.scale.set(1.05, 0.85, 1.1);
+    const shawlMat = new THREE.MeshStandardMaterial({ color: 0x4a2c1d, roughness: 0.88 });
+    const shawl = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.028, 8, 18), shawlMat);
+    shawl.position.set(0, 1.43, 0);
+    shawl.rotation.x = Math.PI / 2 + 0.15;
+    shawl.scale.set(1.08, 0.82, 0.9);
     pheranGroup.add(shawl);
   }
 

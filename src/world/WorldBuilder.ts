@@ -160,14 +160,16 @@ export class WorldBuilder {
 
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i), h = heights[i] ?? 0;
-      const inWater = this.isWaterAt(x, z) && h < 4;
-      pos.setY(i, inWater ? -1.4 : Math.max(0.0, h));
+      const inCity = Math.abs(x) < 1200 && Math.abs(z) < 1100;
+      const inWater = this.isWaterAt(x, z) && h < 6;
+      const finalY = inWater ? -0.8 : inCity ? 0.02 : Math.max(0.02, h);
+      pos.setY(i, finalY);
       if (h > 22 || (x > 1280 && z < -1250)) {
         colors[i * 3] = 0.95; colors[i * 3 + 1] = 0.97; colors[i * 3 + 2] = 1.0;
-      } else if (h < 8) {
+      } else if (finalY < 6) {
         colors[i * 3] = 0.36; colors[i * 3 + 1] = 0.45; colors[i * 3 + 2] = 0.28;
       } else {
-        const t = (h - 8) / 14;
+        const t = Math.min(1, (finalY - 6) / 16);
         colors[i * 3] = 0.36 + t * 0.2; colors[i * 3 + 1] = 0.45 - t * 0.04; colors[i * 3 + 2] = 0.28 + t * 0.14;
       }
     }
@@ -255,15 +257,15 @@ export class WorldBuilder {
         const ang = Math.atan2(dx, dz);
         const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
 
-        const g = new THREE.BoxGeometry(width, 0.16, len + 1.2);
+        const g = new THREE.BoxGeometry(width, 0.24, len + 1.2);
         g.rotateY(ang);
-        g.translate(mx, 0.12, mz);
+        g.translate(mx, 0.24, mz);
         roadGeoms.push(g.toNonIndexed());
 
         if (width >= 9 && len > 8) {
-          const sg = new THREE.BoxGeometry(0.28, 0.18, len * 0.72);
+          const sg = new THREE.BoxGeometry(0.28, 0.26, len * 0.72);
           sg.rotateY(ang);
-          sg.translate(mx, 0.14, mz);
+          sg.translate(mx, 0.26, mz);
           stripeGeoms.push(sg.toNonIndexed());
         }
       }
