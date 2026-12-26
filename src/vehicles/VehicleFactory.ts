@@ -145,23 +145,38 @@ export class VehicleFactory {
     }
 
     if (kind === 'shikara') {
-      // Hand-carved Dal Lake Motor-Shikara / Speedboat
-      const hullPts: [number, number][] = [[-2.9, 0.35], [-2.1, 0.0], [1.9, 0.0], [3.2, 0.65], [2.6, 0.9], [-2.5, 0.85]];
-      const hull = new THREE.Mesh(createExtrudedProfile(hullPts, 1.75, 0.08), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.6 }));
-      hull.position.y = 0.48;
-      // Carved walnut canopy + colorful Kashmiri cushions
-      const canopy = new THREE.Mesh(createExtrudedProfile([[-1.3, 0], [1.2, 0], [1.0, 0.16], [-1.1, 0.16]], 1.55, 0.04), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 }));
-      canopy.position.set(0, 1.95, -0.2);
-      const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.22, 2.2), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.8 }));
-      cushion.position.set(0, 0.75, -0.15);
-      for (const px of [-0.68, 0.68]) {
-        for (const pz of [-1.2, 0.8]) {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.25, 8), chromeMat);
-          post.position.set(px, 1.32, pz);
+      // Sculpted wooden Kashmiri Shikara hull with pointed upturned bow/stern, patterned canopy, cushions & Khoor paddle
+      const hullPts: [number, number][] = [
+        [-3.4, 0.92], [-2.5, 0.14], [-1.4, 0.0], [1.4, 0.0], [2.7, 0.16], [3.65, 1.08],
+        [3.15, 1.12], [2.2, 0.56], [-2.1, 0.56], [-3.0, 0.98]
+      ];
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b3a1b, roughness: 0.56 });
+      const hull = new THREE.Mesh(createExtrudedProfile(hullPts, 1.58, 0.07), woodMat);
+      hull.position.y = 0.52;
+      const gunwaleL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 5.2), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.5 }));
+      gunwaleL.position.set(-0.78, 0.88, 0);
+      const gunwaleR = gunwaleL.clone(); gunwaleR.position.x = 0.78;
+      // Arched walnut roof canopy + patterned red/gold curtains + plush cushions
+      const canopy = new THREE.Mesh(
+        createExtrudedProfile([[-1.35, 0], [1.35, 0], [1.1, 0.24], [0, 0.34], [-1.1, 0.24]], 1.48, 0.04),
+        new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.68 })
+      );
+      canopy.position.set(0, 1.98, -0.2);
+      const fringe = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.16, 2.58), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.72 }));
+      fringe.position.set(0, 1.88, -0.2);
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.24, 2.3), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.75 }));
+      cushion.position.set(0, 0.68, -0.15);
+      for (const px of [-0.66, 0.66]) {
+        for (const pz of [-1.25, 0.85]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 1.24, 8), woodMat);
+          post.position.set(px, 1.34, pz);
           bodyPivot.add(post);
         }
       }
-      bodyPivot.add(hull, canopy, cushion);
+      // Carved wooden Khoor paddle resting on the stern deck
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.1, 8), woodMat);
+      shaft.rotation.z = 0.32; shaft.rotation.x = Math.PI / 2; shaft.position.set(0.55, 0.84, -1.35);
+      bodyPivot.add(hull, gunwaleL, gunwaleR, canopy, fringe, cushion, shaft);
       return { group, bodyPivot, wheels, brakeMat, paintMat, isBoat: true, isHeli: false };
     }
 
@@ -198,15 +213,27 @@ export class VehicleFactory {
       ];
       const shell = new THREE.Mesh(createExtrudedProfile(ambPts, 1.66, 0.14), paintMat);
       shell.position.y = 0.88;
-      const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.42, 1.5), glassMat);
+      const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.4, 1.52), glassMat);
       cabGlass.position.set(0, 1.24, -0.15);
-      // Iconic horizontal chrome grille + front/rear chrome bumpers
+      const frontWindshield = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.48), glassMat);
+      frontWindshield.rotation.x = -0.45;
+      frontWindshield.position.set(0, 1.24, 0.82);
+      const rearWindshield = new THREE.Mesh(new THREE.PlaneGeometry(1.34, 0.42), glassMat);
+      rearWindshield.rotation.y = Math.PI;
+      rearWindshield.rotation.x = -0.5;
+      rearWindshield.position.set(0, 1.22, -1.16);
+      // Iconic horizontal chrome grille, side mirrors, steering wheel & chrome bumpers
       const grille = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.3, 0.14), chromeMat);
       grille.position.set(0, 0.68, 2.22);
       const bF = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.82, 10), chromeMat);
       bF.rotation.z = Math.PI / 2; bF.position.set(0, 0.4, 2.28);
       const bR = bF.clone(); bR.position.z = -2.24;
-      bodyPivot.add(shell, cabGlass, grille, bF, bR);
+      for (const mx of [-0.96, 0.96]) {
+        const mir = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.08), chromeMat);
+        mir.position.set(mx, 1.08, 0.64);
+        bodyPivot.add(mir);
+      }
+      bodyPivot.add(shell, cabGlass, frontWindshield, rearWindshield, grille, bF, bR);
 
       for (const sx of [-0.66, 0.66]) {
         const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 14), headMat);
@@ -322,13 +349,21 @@ export class VehicleFactory {
     shell.position.y = isTall ? 1.06 : 0.88;
     bodyPivot.add(shell);
 
-    // Tinted glass wrap + visible interior seats
+    // Tinted glass wrap + visible interior seats + side mirrors + sloped windshield
     const glass = new THREE.Mesh(new THREE.BoxGeometry(wid + 0.06, isTall ? 0.56 : 0.44, len * 0.52), glassMat);
     glass.position.set(0, isTall ? 1.44 : 1.18, -0.22);
+    const windF = new THREE.Mesh(new THREE.PlaneGeometry(wid * 0.84, isTall ? 0.58 : 0.48), glassMat);
+    windF.rotation.x = isTall ? -0.32 : -0.54;
+    windF.position.set(0, isTall ? 1.38 : 1.16, len * 0.18);
     const seatMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
     const seats = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.36, 1.6), seatMat);
     seats.position.set(0, 1.0, -0.1);
-    bodyPivot.add(glass, seats);
+    for (const mx of [-wid * 0.54, wid * 0.54]) {
+      const mir = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.09), trimMat);
+      mir.position.set(mx, isTall ? 1.24 : 1.02, len * 0.14);
+      bodyPivot.add(mir);
+    }
+    bodyPivot.add(glass, windF, seats);
 
     // Recessed grille, headlights, yellow fog lamps & bumpers
     const grille = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.32, 0.12), trimMat);

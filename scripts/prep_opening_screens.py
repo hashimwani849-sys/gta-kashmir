@@ -20,7 +20,7 @@ except Exception:
 def build_cleanup_mask(h: int, w: int, slide_idx: int) -> np.ndarray:
     mask = np.zeros((h, w), dtype=np.uint8)
     # Bottom-right "LOADING STORY MODE... 18%" bar + circular spinner + Gemini sparkle
-    y0, x0 = int(0.855 * h), int(0.725 * w)
+    y0, x0 = int(0.84 * h), int(0.70 * w)
     mask[y0:h, x0:w] = 255
     # Bottom-left copyright line on slide 1
     if slide_idx == 1:

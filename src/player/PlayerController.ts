@@ -71,6 +71,10 @@ export class PlayerController {
   // Satellite zoom transition state
   public switchBlend = 0;
   private switchFromCam = new THREE.Vector3();
+  public trauma = 0;
+  public lockTarget: THREE.Vector3 | null = null;
+  public onEnterVehicle?: (v: Vehicle) => void;
+  public onMuzzleFlash?: (pos: THREE.Vector3) => void;
 
   private fireCooldown = 0;
   private tracerGroup = new THREE.Group();
@@ -149,6 +153,7 @@ export class PlayerController {
       this.parachuting = false;
       if (this.activeRig) this.activeRig.group.visible = false;
       this.camYaw = nearest.yaw + Math.PI;
+      this.onEnterVehicle?.(nearest);
     }
   }
 
@@ -226,14 +231,26 @@ export class PlayerController {
 
       const dist = this.camMode === 2 ? 0.5 : this.camMode === 1 ? 14.5 : this.activeVehicle.built.isHeli ? 15 : 9.4;
       const height = this.camMode === 2 ? 1.7 : this.camMode === 1 ? 5.0 : this.activeVehicle.built.isHeli ? 6.2 : 3.5;
+      const targetFov = 64 + Math.min(12, Math.abs(this.activeVehicle.speed) * 0.28);
+      if (Math.abs(camera.fov - targetFov) > 0.2) {
+        camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
+        camera.updateProjectionMatrix();
+      }
+      this.trauma = Math.max(0, this.trauma - dt * 1.8);
+      const sx = (Math.random() - 0.5) * this.trauma * 0.4;
+      const sy = (Math.random() - 0.5) * this.trauma * 0.35;
       if (this.camMode === 2) {
-        camera.position.set(this.pos.x, this.pos.y + height, this.pos.z);
+        camera.position.set(this.pos.x + sx, this.pos.y + height + sy, this.pos.z);
         camera.lookAt(this.pos.x + Math.sin(this.activeVehicle.yaw) * 30, this.pos.y + 1.5, this.pos.z + Math.cos(this.activeVehicle.yaw) * 30);
       } else {
-        camera.position.set(this.pos.x + Math.sin(this.camYaw) * dist, this.pos.y + height, this.pos.z + Math.cos(this.camYaw) * dist);
+        camera.position.set(this.pos.x + Math.sin(this.camYaw) * dist + sx, this.pos.y + height + sy, this.pos.z + Math.cos(this.camYaw) * dist);
         camera.lookAt(this.pos.x, this.pos.y + 1.3, this.pos.z);
       }
       return;
+    }
+    if (Math.abs(camera.fov - 64) > 0.2) {
+      camera.fov += (64 - camera.fov) * Math.min(1, dt * 6);
+      camera.updateProjectionMatrix();
     }
 
     this.audio.updateVehicleAudio(0, false, false, false, this.world.pddBlackout, elapsed);
@@ -323,7 +340,12 @@ export class PlayerController {
       this.switchBlend = Math.max(0, this.switchBlend - dt * 1.4);
       camera.position.lerpVectors(targetCam, this.switchFromCam, this.switchBlend);
     } else {
-      camera.position.copy(targetCam);
+      this.trauma = Math.max(0, this.trauma - dt * 2.2);
+      camera.position.set(
+        targetCam.x + (Math.random() - 0.5) * this.trauma * 0.35,
+        targetCam.y + (Math.random() - 0.5) * this.trauma * 0.3,
+        targetCam.z
+      );
     }
     camera.lookAt(
       this.pos.x - Math.sin(this.camYaw) * 8,
@@ -343,8 +365,14 @@ export class PlayerController {
     if (spec.magSize > 0 && this.weapon !== 'grappler') this.ammo[this.weapon]--;
 
     const dir = new THREE.Vector3();
-    camera.getWorldDirection(dir);
     const origin = this.pos.clone().add(new THREE.Vector3(0, 1.55, 0));
+    if (this.lockTarget) {
+      dir.copy(this.lockTarget).sub(origin).normalize();
+    } else {
+      camera.getWorldDirection(dir);
+    }
+    this.trauma = Math.min(0.45, this.trauma + 0.14);
+    this.onMuzzleFlash?.(origin.clone().addScaledVector(dir, 0.9));
 
     if (this.weapon === 'grappler') {
       // Launch player forward/upward with Grappler cable!

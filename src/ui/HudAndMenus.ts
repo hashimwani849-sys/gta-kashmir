@@ -7,6 +7,7 @@ import type { WorldBuilder } from '../world/WorldBuilder';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { KashmirMemesEngine } from '../kashmir/KashmiriMemes';
 import type { KashmirWorldEvents } from '../kashmir/KashmirWorldEvents';
+import type { PickupsAndProperties } from '../world/PickupsAndProperties';
 import { LOADING_MEME_TIPS } from '../kashmir/KashmiriMemes';
 
 export class HudAndMenus {
@@ -16,6 +17,7 @@ export class HudAndMenus {
   public isWheelOpen = false;
   public slangToastMsg = '';
   private slangTimer = 0;
+  private radioTimer = 0;
   private gpsRoute: [number, number][] = [];
   private lastRouteKey = '';
 
@@ -32,6 +34,11 @@ export class HudAndMenus {
   private starsRow!: HTMLElement;
   private missionBanner!: HTMLElement;
   private slangEl!: HTMLElement;
+  private radioEl!: HTMLElement;
+  private actionEl!: HTMLElement;
+  private lockEl!: HTMLElement;
+  private lbTop!: HTMLElement;
+  private lbBot!: HTMLElement;
   private subtitleEl!: HTMLElement;
   private pauseModal!: HTMLElement;
   private phoneShell!: HTMLElement;
@@ -53,10 +60,12 @@ export class HudAndMenus {
     private memes: KashmirMemesEngine,
     private events: KashmirWorldEvents,
     private player: PlayerController,
+    private properties: PickupsAndProperties,
     private onSave: () => void,
     private onStartPlay: (mode: 'new' | 'continue' | 'freeroam') => void,
     private onQualityChange: (q: GraphicsQuality) => void,
-    private onCheat: (code: string) => string
+    private onCheat: (code: string) => string,
+    private onBuyProperty: () => void
   ) {
     this.renderShell();
   }
@@ -65,7 +74,12 @@ export class HudAndMenus {
     const tip = LOADING_MEME_TIPS[Math.floor(Math.random() * LOADING_MEME_TIPS.length)];
     this.root.innerHTML = `
       <div class="crosshair"></div>
+      <div class="lock-reticle" id="lock-reticle" style="display:none"></div>
+      <div class="letterbox-bar letterbox-top" id="lb-top" style="display:none"></div>
+      <div class="letterbox-bar letterbox-bottom" id="lb-bot" style="display:none"></div>
       <div class="mission-banner" id="mission-banner" style="display:none"></div>
+      <div class="radio-toast" id="radio-toast" style="display:none"></div>
+      <div class="action-prompt" id="action-prompt" style="display:none"></div>
       <div class="slang-toast" id="slang-toast" style="display:none"></div>
       <div class="subtitle-box" id="subtitle-box" style="display:none"></div>
 
@@ -100,7 +114,7 @@ export class HudAndMenus {
           <button class="touch-btn" id="tb-enter">CAR</button>
           <button class="touch-btn" id="tb-jump">JUMP</button>
           <button class="touch-btn" id="tb-phone">PHONE</button>
-          <button class="touch-btn" id="tb-switch">HERO</button>
+          <button class="touch-btn" id="tb-buy">BUY/RAD</button>
           <button class="touch-btn" id="tb-map">MAP</button>
         </div>
       </div>
@@ -158,6 +172,11 @@ export class HudAndMenus {
     this.starsRow = this.root.querySelector('#wanted-row')!;
     this.missionBanner = this.root.querySelector('#mission-banner')!;
     this.slangEl = this.root.querySelector('#slang-toast')!;
+    this.radioEl = this.root.querySelector('#radio-toast')!;
+    this.actionEl = this.root.querySelector('#action-prompt')!;
+    this.lockEl = this.root.querySelector('#lock-reticle')!;
+    this.lbTop = this.root.querySelector('#lb-top')!;
+    this.lbBot = this.root.querySelector('#lb-bot')!;
     this.subtitleEl = this.root.querySelector('#subtitle-box')!;
     this.pauseModal = this.root.querySelector('#pause-modal')!;
     this.phoneShell = this.root.querySelector('#phone-shell')!;
@@ -246,8 +265,34 @@ export class HudAndMenus {
     this.root.querySelector('#tb-jump')!.addEventListener('touchstart', () => this.player.keys.add('Space'));
     this.root.querySelector('#tb-jump')!.addEventListener('touchend', () => this.player.keys.delete('Space'));
     this.root.querySelector('#tb-phone')!.addEventListener('click', () => this.togglePhone());
-    this.root.querySelector('#tb-switch')!.addEventListener('click', () => this.player.switchProtagonist());
+    this.root.querySelector('#tb-buy')!.addEventListener('click', () => {
+      if (this.player.activeVehicle) this.showRadioToast(this.audio.cycleRadio(true));
+      else this.onBuyProperty();
+    });
     this.root.querySelector('#tb-map')!.addEventListener('click', () => this.setPaused(!this.isPaused));
+  }
+
+  public showRadioToast(label: string) {
+    this.radioTimer = 3.5;
+    this.radioEl.textContent = `♪ ${label}`;
+    this.radioEl.style.display = 'block';
+  }
+
+  public setActionPrompt(msg: string | null) {
+    this.actionEl.style.display = msg ? 'block' : 'none';
+    if (msg) this.actionEl.textContent = msg;
+  }
+
+  public setLockReticle(sx: number | null, sy: number | null) {
+    if (sx === null || sy === null) { this.lockEl.style.display = 'none'; return; }
+    this.lockEl.style.display = 'block';
+    this.lockEl.style.left = `${sx}px`;
+    this.lockEl.style.top = `${sy}px`;
+  }
+
+  public setLetterbox(on: boolean) {
+    this.lbTop.style.display = on ? 'block' : 'none';
+    this.lbBot.style.display = on ? 'block' : 'none';
   }
 
   public showSlangToast(msg: string) {
@@ -310,15 +355,24 @@ export class HudAndMenus {
     this.wheelOverlay.style.display = this.isWheelOpen ? 'flex' : 'none';
     if (this.isWheelOpen) {
       if (document.pointerLockElement) document.exitPointerLock();
-      this.wheelOverlay.innerHTML = `<div class="wheel-grid">${(Object.keys(WEAPONS) as WeaponId[]).map(id => {
-        const w = WEAPONS[id];
-        const locked = id === 'grappler' && !this.player.grapplerUnlocked;
-        return `<button class="btn-ghost ${this.player.weapon === id ? 'active' : ''}" data-weap="${id}" ${locked ? 'disabled' : ''}>${w.name}${locked ? ' (Beat Story)' : ''}</button>`;
-      }).join('')}</div>`;
+      this.wheelOverlay.innerHTML = `<div style="display:flex;flex-direction:column;gap:12px;align-items:center">
+        <div style="font-family:Impact,sans-serif;color:#22d3ee;font-size:20px;letter-spacing:1px">WEAPON &amp; RADIO WHEEL (SLOW-MO)</div>
+        <div class="wheel-grid">${(Object.keys(WEAPONS) as WeaponId[]).map(id => {
+          const w = WEAPONS[id];
+          const locked = id === 'grappler' && !this.player.grapplerUnlocked;
+          return `<button class="btn-ghost ${this.player.weapon === id ? 'active' : ''}" data-weap="${id}" ${locked ? 'disabled' : ''}>${w.name}${locked ? ' (Beat Story)' : ''}</button>`;
+        }).join('')}</div>
+        <button class="btn-gta" id="wheel-radio-btn">♪ Radio: ${this.audio.getRadioLabel()}</button>
+      </div>`;
       this.wheelOverlay.querySelectorAll('[data-weap]').forEach(b => b.addEventListener('click', () => {
         this.player.weapon = b.getAttribute('data-weap') as WeaponId;
         this.toggleWeaponWheel();
       }));
+      this.wheelOverlay.querySelector('#wheel-radio-btn')!.addEventListener('click', (e) => {
+        const lbl = this.audio.cycleRadio(true);
+        (e.target as HTMLElement).textContent = `♪ Radio: ${lbl}`;
+        this.showRadioToast(lbl);
+      });
     }
   }
 
@@ -395,6 +449,10 @@ export class HudAndMenus {
     if (this.slangTimer > 0) {
       this.slangTimer -= dt;
       if (this.slangTimer <= 0) this.slangEl.style.display = 'none';
+    }
+    if (this.radioTimer > 0) {
+      this.radioTimer -= dt;
+      if (this.radioTimer <= 0) this.radioEl.style.display = 'none';
     }
 
     this.hpBar.style.width = `${Math.max(0, this.player.hp)}%`;
@@ -490,6 +548,29 @@ export class HudAndMenus {
         this.gpsRoute.forEach(([x, z], i) => { const [mx, my] = toMini(x, z); if (i === 0) ctx.moveTo(mx, my); else ctx.lineTo(mx, my); });
         ctx.stroke();
       }
+    }
+    // Property ownership markers
+    for (const prop of this.properties.properties) {
+      const [px, py] = toMini(prop.x, prop.z);
+      ctx.fillStyle = prop.owned ? '#22c55e' : '#22d3ee';
+      ctx.fillRect(px - 3, py - 3, 6, 6);
+    }
+    // Active J&K Police Vision Cones
+    for (const u of this.wanted.units) {
+      if (!u.active) continue;
+      const [ux, uy] = toMini(u.pos.x, u.pos.z);
+      ctx.save();
+      ctx.translate(ux, uy);
+      ctx.rotate(-u.yaw + Math.PI / 2);
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 18, -0.45, 0.45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
     ctx.save();
     ctx.translate(W / 2, H / 2);

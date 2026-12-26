@@ -53,6 +53,13 @@ async function testViewport(browser, name, viewport, isMobile) {
   await wait(650);
   await shot(`${name}_dal_lake.png`);
 
+  await page.evaluate(() => {
+    window.__GTA_QA__?.dropIntoLalChowk();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyH' }));
+  });
+  await wait(450);
+  await shot(`${name}_lal_chowk_radio_vfx.png`);
+
   await page.evaluate(() => window.__GTA_QA__?.triggerFinaleCredits());
   await wait(550);
   await shot(`${name}_ending_credits.png`);

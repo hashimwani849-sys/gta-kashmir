@@ -113,75 +113,78 @@ export function attachKashmiriPheran(targetRoot: THREE.Object3D, style: PheranSt
 
   const pheranGroup = new THREE.Group();
 
-  // Merge Upper tailored chest tunic + skirt + sleeves into 1 draw call!
-  const chestG = new THREE.CylinderGeometry(0.18, 0.23, 0.58, 14);
-  chestG.scale(1.04, 1, 0.76);
-  chestG.translate(0, 1.16, 0);
-  const lsG = new THREE.CylinderGeometry(0.075, 0.1, 0.44, 8);
-  lsG.rotateZ(0.28); lsG.translate(-0.26, 1.16, 0.02);
-  const rsG = new THREE.CylinderGeometry(0.075, 0.1, 0.44, 8);
-  rsG.rotateZ(-0.28); rsG.translate(0.26, 1.16, 0.02);
-  const upperMerged = mergeGeometries([chestG.toNonIndexed(), lsG.toNonIndexed(), rsG.toNonIndexed()], false);
+  // Slim open-front Kashmiri Pheran coat panels (preserves articulated arms & striding legs!)
+  const backCoat = new THREE.CylinderGeometry(0.165, 0.21, 0.72, 12, 1, true, Math.PI * 0.42, Math.PI * 1.16);
+  backCoat.scale(1.0, 1, 0.72);
+  backCoat.translate(0, 1.02, -0.02);
+  const lapelL = new THREE.BoxGeometry(0.06, 0.56, 0.08);
+  lapelL.translate(-0.11, 1.12, 0.11);
+  const lapelR = new THREE.BoxGeometry(0.06, 0.56, 0.08);
+  lapelR.translate(0.11, 1.12, 0.11);
+  const upperMerged = mergeGeometries([backCoat.toNonIndexed(), lapelL.toNonIndexed(), lapelR.toNonIndexed()], false);
   if (upperMerged) pheranGroup.add(new THREE.Mesh(upperMerged, woolMat));
 
-  // Flared knee-length Pheran skirt (separately animated for hem sway)
-  const hemGeo = new THREE.CylinderGeometry(0.23, 0.34, 0.62, 16, 1, true);
+  // Open-front split coat tails (never covers the front thighs/legs like a cone!)
+  const hemGeo = new THREE.CylinderGeometry(0.20, 0.24, 0.46, 12, 1, true, Math.PI * 0.36, Math.PI * 1.28);
   const hemMesh = new THREE.Mesh(hemGeo, woolMat);
-  hemMesh.position.y = 0.62;
-  hemMesh.scale.set(1.04, 1, 0.8);
+  hemMesh.position.set(0, 0.56, -0.02);
+  hemMesh.scale.set(1.0, 1, 0.76);
   pheranGroup.add(hemMesh);
 
-  // Sleek shoulder-hugging Kashmiri Shawl
+  // Tailored draped Kashmiri shawl (flat shoulder wrap — zero torus life-preserver!)
   if (style.hasShawl) {
     const shawlMat = new THREE.MeshStandardMaterial({ color: 0x4a2c1d, roughness: 0.88 });
-    const shawl = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.028, 8, 18), shawlMat);
-    shawl.position.set(0, 1.43, 0);
-    shawl.rotation.x = Math.PI / 2 + 0.15;
-    shawl.scale.set(1.08, 0.82, 0.9);
-    pheranGroup.add(shawl);
+    const wrapL = new THREE.BoxGeometry(0.09, 0.42, 0.16);
+    wrapL.rotateZ(0.18); wrapL.translate(-0.15, 1.24, 0.02);
+    const wrapR = new THREE.BoxGeometry(0.09, 0.42, 0.16);
+    wrapR.rotateZ(-0.18); wrapR.translate(0.15, 1.24, 0.02);
+    const neckDrape = new THREE.CylinderGeometry(0.125, 0.145, 0.09, 12, 1, true, Math.PI * 0.25, Math.PI * 1.5);
+    neckDrape.translate(0, 1.41, -0.01);
+    const sm = mergeGeometries([wrapL.toNonIndexed(), wrapR.toNonIndexed(), neckDrape.toNonIndexed()], false);
+    if (sm) pheranGroup.add(new THREE.Mesh(sm, shawlMat));
   }
 
-  // Karakuli fur cap, knit beanie + ski goggles, aviators, or female headscarf
+  // Karakuli fur cap, knit beanie + ski goggles, aviators, or female headscarf (proportionally scaled to 0.105 head)
   if (style.hasBeanieGoggles && !style.isFemale) {
-    const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.142, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 }));
-    beanie.position.set(0, 1.72, -0.01);
-    const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.055, 0.06), new THREE.MeshPhysicalMaterial({ color: 0x0f172a, clearcoat: 1, roughness: 0.1 }));
-    goggles.position.set(0, 1.74, 0.11);
+    const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.114, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 }));
+    beanie.position.set(0, 1.62, -0.01);
+    const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.042, 0.05), new THREE.MeshPhysicalMaterial({ color: 0x0f172a, clearcoat: 1, roughness: 0.1 }));
+    goggles.position.set(0, 1.63, 0.088);
     pheranGroup.add(beanie, goggles);
   } else if (style.hasKarakuli && !style.isFemale) {
     const furMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.96 });
-    const karakuli = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.145, 0.11, 14), furMat);
-    karakuli.position.set(0, 1.78, 0);
+    const karakuli = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.116, 0.085, 14), furMat);
+    karakuli.position.set(0, 1.67, 0);
     karakuli.scale.set(0.95, 1, 1.18);
     pheranGroup.add(karakuli);
   } else if (style.isFemale) {
     const scarfMat = new THREE.MeshStandardMaterial({ color: style.headscarfColor, roughness: 0.78, side: THREE.DoubleSide });
-    const scarf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.68), scarfMat);
-    scarf.position.set(0, 1.66, -0.02);
-    scarf.rotation.x = -0.25;
+    const scarf = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.65), scarfMat);
+    scarf.position.set(0, 1.57, -0.02);
+    scarf.rotation.x = -0.22;
     pheranGroup.add(scarf);
   }
   if (style.hasAviators && !style.isFemale) {
     const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x09090b, roughness: 0.06, clearcoat: 1 });
-    for (const gx of [-0.042, 0.042]) {
-      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.01, 10), glassMat);
+    for (const gx of [-0.032, 0.032]) {
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.018, 0.008, 10), glassMat);
       lens.rotation.x = Math.PI / 2;
-      lens.position.set(gx, 1.68, 0.135);
+      lens.position.set(gx, 1.59, 0.105);
       pheranGroup.add(lens);
     }
   }
 
-  // Tucked Kangri (woven willow firepot with subtle ember glow)
+  // Subtle Kangri firepot pocket glow
   let kangriGlow: THREE.PointLight | undefined;
   if (style.hasKangri) {
     const willowMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 });
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.14, 10), willowMat);
-    pot.position.set(0.08, 1.05, 0.24);
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.04, 0.09, 10), willowMat);
+    pot.position.set(0.06, 1.02, 0.16);
     const ember = new THREE.Mesh(
-      new THREE.SphereGeometry(0.045, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 2.0 })
+      new THREE.SphereGeometry(0.03, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.8 })
     );
-    ember.position.set(0.08, 1.11, 0.24);
+    ember.position.set(0.06, 1.06, 0.16);
     pheranGroup.add(pot, ember);
   }
 

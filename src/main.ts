@@ -16,6 +16,8 @@ import { KashmirMemesEngine } from './kashmir/KashmiriMemes';
 import { KashmirWorldEvents } from './kashmir/KashmirWorldEvents';
 import { HudAndMenus } from './ui/HudAndMenus';
 import { OpeningSequence } from './ui/OpeningSequence';
+import { ParticleEffects } from './vfx/ParticleEffects';
+import { PickupsAndProperties } from './world/PickupsAndProperties';
 
 const SAVE_KEY = 'gta_kashmir_complete_save_v1';
 
@@ -29,7 +31,7 @@ function loadSave(): SaveState {
     cash: 5000, protagonist: 'ayaan', missionIndex: 0, completedMissions: [],
     endingChosen: null, grapplerUnlocked: false, propertiesOwned: [], stuntsLanded: 0,
     maxStarsSurvived: 0, totalPlaySec: 0, quality: isMobile ? 'mobile' : 'medium',
-    weather: 'clear', timeOfDay: 15.5, touchControls: isMobile, englishSlangMeanings: true,
+    weather: 'clear', timeOfDay: 16.8, touchControls: isMobile, englishSlangMeanings: true,
     customPlate: 'JK-01 T 4921', sumoColor: 0xf8fafc, sumoNeon: false, stocks: { CHINAR: 0, JHELUM_TECH: 0 },
   };
 }
@@ -66,9 +68,9 @@ async function boot() {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.3, 4200);
-  const composer = new EffectComposer(renderer);
+  const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
   composer.addPass(new RenderPass(scene, camera));
-  const bloomPass = new EffectPass(camera, new BloomEffect({ luminanceThreshold: 0.85, intensity: 0.45 }));
+  const bloomPass = new EffectPass(camera, new BloomEffect({ luminanceThreshold: 0.9, intensity: 0.42 }));
   composer.addPass(bloomPass);
 
   const audio = new AudioEngine();
@@ -82,12 +84,15 @@ async function boot() {
   opening.setProgress(76, 'Tuning Ambassador, Sumo & Snowmobile...');
 
   const pathfinder = new RoadPathfinder(mapData);
+  const vfx = new ParticleEffects(scene);
   const vehicles = new VehicleManager(scene, world, audio);
+  vehicles.vfx = vfx;
   await vehicles.initFleet();
   opening.setProgress(92, 'Populating Lal Chowk & Dal Gate...');
 
   const memes = new KashmirMemesEngine();
   const events = new KashmirWorldEvents(scene, world, humans, memes);
+  const properties = new PickupsAndProperties(scene, world, save.propertiesOwned);
   const traffic = new TrafficAndPeds(scene, mapData, world, humans);
   const wanted = new WantedSystem(scene, world);
   const campaign = new CampaignManager(scene, save.completedMissions, save.missionIndex);
@@ -107,10 +112,20 @@ async function boot() {
     },
     (impact) => {
       traffic.triggerPanic(impact.x, impact.z, 75, save.englishSlangMeanings, m => hud.showSlangToast(m));
+      vfx.spawnExplosion(impact.x, impact.y, impact.z);
+      player.trauma = Math.min(0.75, player.trauma + 0.55);
       wanted.addCrime(2);
     }
   );
   player.grapplerUnlocked = save.grapplerUnlocked;
+  player.onMuzzleFlash = (p) => vfx.spawnMuzzleFlash(p.x, p.y, p.z);
+  vehicles.onImpactShake = (amt) => { player.trauma = Math.min(0.65, player.trauma + amt); };
+  vehicles.onStuntBonus = (amt) => {
+    save.cash += amt;
+    save.stuntsLanded++;
+    persist();
+    hud.showSlangToast(`★ UNIQUE STUNT BONUS +₹${amt.toLocaleString()}!`);
+  };
 
   const gl = renderer.getContext();
   const isSwiftShader = /SwiftShader|llvmpipe/i.test(String(gl?.getParameter(gl.RENDERER) || ''));
@@ -143,11 +158,21 @@ async function boot() {
     return `Unknown Cheat: ${code}`;
   };
 
+  const buyNearestProp = () => {
+    const msg = properties.tryBuyNearest(player, save.cash, (cost, propId) => {
+      save.cash -= cost;
+      if (!save.propertiesOwned.includes(propId)) save.propertiesOwned.push(propId);
+      persist();
+    });
+    if (msg) hud.showSlangToast(msg);
+  };
+
   const hud = new HudAndMenus(
-    hudRoot, mapData, pathfinder, world, audio, save, campaign, wanted, memes, events, player, persist,
-    () => {}, applyQuality, executeCheat
+    hudRoot, mapData, pathfinder, world, audio, save, campaign, wanted, memes, events, player, properties, persist,
+    () => {}, applyQuality, executeCheat, buyNearestProp
   );
   hudRef = hud;
+  player.onEnterVehicle = () => hud.showRadioToast(audio.cycleRadio(false));
   opening.setProgress(100, 'Loading Story Mode...');
 
   // 3-Step Satellite Sky-Drop state
@@ -181,6 +206,7 @@ async function boot() {
     if (hud.isPaused || hud.isPhoneOpen || hud.isWheelOpen) return;
     player.keys.add(e.code);
     if (e.code === 'KeyF' || e.code === 'KeyE') player.toggleVehicle();
+    if (e.code === 'KeyB') buyNearestProp();
     if (e.code === 'KeyR') player.reload();
     if (e.code === 'KeyV') player.camMode = ((player.camMode + 1) % 3) as 0 | 1 | 2;
     if (e.code === 'KeyQ') player.toggleSpecial();
@@ -293,7 +319,8 @@ async function boot() {
     const rawDt = Math.min(0.05, (now - prev) / 1000);
     prev = now;
     if (rawDt > 0) fps = fps * 0.9 + (1 / rawDt) * 0.1;
-    const dt = player.specialActive ? rawDt * 0.45 : rawDt;
+    const timeScale = hud.isWheelOpen ? 0.25 : player.specialActive ? 0.45 : 1.0;
+    const dt = rawDt * timeScale;
     const elapsed = now / 1000;
     const winterMode = save.weather === 'snow';
 
@@ -329,7 +356,43 @@ async function boot() {
       hud.update(dt);
     } else if (!hud.isPaused && campaign.campaignPhase !== 'ending_choice') {
       save.totalPlaySec += rawDt;
+      // Soft arcade auto-aim lock-on to nearest target within 38m front cone
+      let lockPos: THREE.Vector3 | null = null;
+      if (!player.activeVehicle && player.weapon !== 'fists') {
+        let bestD = 38 * 38;
+        const camDir = new THREE.Vector3();
+        camera.getWorldDirection(camDir);
+        for (const p of traffic.peds) {
+          if (p.hp <= 0) continue;
+          const dx = p.x - player.pos.x, dz = p.z - player.pos.z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < bestD && (dx * camDir.x + dz * camDir.z) > 0) {
+            bestD = d2;
+            lockPos = new THREE.Vector3(p.x, player.pos.y + 1.25, p.z);
+          }
+        }
+      }
+      player.lockTarget = lockPos;
+      if (lockPos) {
+        const proj = lockPos.clone().project(camera);
+        if (proj.z < 1) {
+          hud.setLockReticle((proj.x * 0.5 + 0.5) * window.innerWidth, (-proj.y * 0.5 + 0.5) * window.innerHeight);
+        } else hud.setLockReticle(null, null);
+      } else hud.setLockReticle(null, null);
+
       player.update(dt, elapsed, camera, winterMode);
+      vfx.update(dt);
+      const nearProp = properties.update(dt, elapsed, player, audio, (amt, msg) => {
+        if (amt > 0) { save.cash += amt; persist(); }
+        if (msg) hud.showSlangToast(msg);
+      });
+      hud.setActionPrompt(
+        nearProp
+          ? nearProp.owned
+            ? `[B] ${nearProp.name} (Owned)`
+            : `[B] Buy ${nearProp.name} — ₹${nearProp.cost.toLocaleString()}`
+          : null
+      );
       vehicles.updateIdleVehicles(elapsed, player.activeVehicle?.id ?? null, player.pos);
       traffic.update(dt, elapsed, player.pos, winterMode);
       world.update(dt, elapsed, player.pos);

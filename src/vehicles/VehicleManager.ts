@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { VehicleKind } from '../types/game';
 import type { WorldBuilder } from '../world/WorldBuilder';
 import type { AudioEngine } from '../audio/AudioEngine';
+import type { ParticleEffects } from '../vfx/ParticleEffects';
 import { VehicleFactory, type BuiltVehicleMeshes } from './VehicleFactory';
 
 export interface Vehicle {
@@ -30,6 +31,11 @@ export class VehicleManager {
   private smokeGeo = new THREE.SphereGeometry(0.42, 6, 6);
   private wakeGeo = new THREE.RingGeometry(0.35, 1.5, 10);
   private wakeMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+
+  public stuntCooldown = 0;
+  public vfx: ParticleEffects | null = null;
+  public onImpactShake?: (amt: number) => void;
+  public onStuntBonus?: (amt: number) => void;
 
   constructor(private scene: THREE.Scene, private world: WorldBuilder, private audio: AudioEngine) {
     this.scene.add(this.smokeGroup);
@@ -149,11 +155,26 @@ export class VehicleManager {
         if (Math.abs(v.speed) > 9) {
           v.hp = Math.max(0, v.hp - Math.abs(v.speed) * 0.6);
           this.audio.playCrash();
+          this.vfx?.spawnSparks(v.pos.x + fx * 1.8, v.pos.y + 0.8, v.pos.z + fz * 1.8, 7);
+          this.onImpactShake?.(0.35);
         }
         v.speed = -v.speed * 0.3;
       } else {
         v.pos.x = Math.max(-2500, Math.min(2500, nx));
         v.pos.z = Math.max(-2100, Math.min(2100, nz));
+      }
+
+      this.stuntCooldown = Math.max(0, this.stuntCooldown - dt);
+      if (!isBoat && Math.abs(v.speed) > 17 && this.stuntCooldown <= 0) {
+        for (const r of this.world.stuntRamps) {
+          if (Math.hypot(v.pos.x - r.x, v.pos.z - r.z) < 6.5) {
+            this.stuntCooldown = 6.0;
+            v.vertSpeed = 11.5;
+            this.audio.playChime();
+            this.onStuntBonus?.(5000);
+            break;
+          }
+        }
       }
 
       if (isBoat) {
@@ -167,7 +188,13 @@ export class VehicleManager {
         }
       } else {
         const th = this.world.sampleTerrainHeight(v.pos.x, v.pos.z);
-        v.pos.y = th;
+        if (v.pos.y > th + 0.1 || v.vertSpeed > 0.2) {
+          v.vertSpeed -= 20 * dt;
+          v.pos.y += v.vertSpeed * dt;
+          if (v.pos.y <= th) { v.pos.y = th; v.vertSpeed = 0; }
+        } else {
+          v.pos.y = th;
+        }
       }
 
       // Live suspension sag & corner roll (noticeable on overloaded Tata Sumo!)
@@ -186,7 +213,10 @@ export class VehicleManager {
     }
 
     v.built.brakeMat.emissiveIntensity = throttle < 0 || handbrake ? 2.6 : 0.25;
-    if (handbrake && Math.abs(v.speed) > 12 && Math.random() < 0.22) this.audio.playDriftScreech();
+    if (handbrake && Math.abs(v.speed) > 10) {
+      if (Math.random() < 0.24) this.audio.playDriftScreech();
+      if (!isBoat && !isHeli) this.vfx?.spawnDriftSmokeAndSkid(v.pos.x, v.pos.y, v.pos.z, v.yaw);
+    }
 
     if (v.hp < 40 && Math.random() < 0.22) {
       const s = new THREE.Mesh(this.smokeGeo, this.smokeMat);
@@ -198,6 +228,8 @@ export class VehicleManager {
       v.destroyed = true;
       v.speed = 0;
       this.audio.playExplosion();
+      this.vfx?.spawnExplosion(v.pos.x, v.pos.y, v.pos.z);
+      this.onImpactShake?.(0.6);
     }
 
     this.audio.updateVehicleAudio(v.speed, true, v.sirenOn, v.kind === 'cruiser', pddBlackout, elapsed);

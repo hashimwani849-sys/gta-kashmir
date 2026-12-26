@@ -5,3 +5,8 @@ cache/
 _tmp*
 qa_screenshots/
 *.log
+*.apk
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

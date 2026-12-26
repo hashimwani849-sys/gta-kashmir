@@ -154,41 +154,41 @@ export class KashmiriHumanFactory {
 
     const headGroup = new THREE.Group();
 
-    // Contoured cranium + jaw base
-    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.132, 20, 18), skinMat);
-    cranium.scale.set(0.88, 1.08, 0.96);
+    // Proportionally scaled contoured cranium + jaw base
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.106, 20, 18), skinMat);
+    cranium.scale.set(0.86, 1.06, 0.94);
     cranium.rotation.y = -Math.PI / 2; // Align texture face center (+U=0.5) toward +Z forward
     headGroup.add(cranium);
 
     // Merge sculpted brow, nose bridge & ears into 1 draw call
-    const browG = new THREE.BoxGeometry(0.15, 0.025, 0.05);
-    browG.translate(0, 0.036, 0.105);
-    const noseG = new THREE.ConeGeometry(0.024, 0.068, 6);
-    noseG.rotateX(Math.PI * 0.42); noseG.translate(0, 0.005, 0.135);
-    const lEarG = new THREE.SphereGeometry(0.028, 8, 8);
-    lEarG.scale(0.45, 1.1, 0.7); lEarG.translate(-0.118, 0, 0);
-    const rEarG = new THREE.SphereGeometry(0.028, 8, 8);
-    rEarG.scale(0.45, 1.1, 0.7); rEarG.translate(0.118, 0, 0);
+    const browG = new THREE.BoxGeometry(0.12, 0.02, 0.04);
+    browG.translate(0, 0.028, 0.082);
+    const noseG = new THREE.ConeGeometry(0.018, 0.052, 6);
+    noseG.rotateX(Math.PI * 0.42); noseG.translate(0, 0.004, 0.106);
+    const lEarG = new THREE.SphereGeometry(0.022, 8, 8);
+    lEarG.scale(0.45, 1.1, 0.7); lEarG.translate(-0.094, 0, 0);
+    const rEarG = new THREE.SphereGeometry(0.022, 8, 8);
+    rEarG.scale(0.45, 1.1, 0.7); rEarG.translate(0.094, 0, 0);
     const featM = mergeGeometries([browG.toNonIndexed(), noseG.toNonIndexed(), lEarG.toNonIndexed(), rEarG.toNonIndexed()], false);
     if (featM) headGroup.add(new THREE.Mesh(featM, plainSkin));
 
     // Articulated jaw/chin (moves slightly when speaking)
-    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), plainSkin);
-    jaw.scale.set(0.86, 0.68, 0.92);
-    jaw.position.set(0, -0.062, 0.028);
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), plainSkin);
+    jaw.scale.set(0.84, 0.66, 0.9);
+    jaw.position.set(0, -0.048, 0.022);
     headGroup.add(jaw);
 
     // Specular eyes + blink eyelids
     const eyeMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.08, clearcoat: 1.0 });
     const pupilMat = new THREE.MeshBasicMaterial({ color: 0x1a120c });
     const eyelids: THREE.Mesh[] = [];
-    for (const sx of [-0.042, 0.042]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), eyeMat);
-      eye.position.set(sx, 0.02, 0.108);
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 8), pupilMat);
-      pupil.position.set(sx, 0.02, 0.121);
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.022, 0.02), plainSkin);
-      lid.position.set(sx, 0.03, 0.114);
+    for (const sx of [-0.032, 0.032]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 10), eyeMat);
+      eye.position.set(sx, 0.016, 0.086);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 8), pupilMat);
+      pupil.position.set(sx, 0.016, 0.096);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.018, 0.016), plainSkin);
+      lid.position.set(sx, 0.024, 0.09);
       lid.scale.y = 0.15;
       eyelids.push(lid);
       headGroup.add(eye, pupil, lid);
@@ -196,14 +196,14 @@ export class KashmiriHumanFactory {
 
     // Hair / Beard sculpture
     if (!id.isFemale) {
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.138, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
-      hair.position.set(0, 0.018, -0.01);
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+      hair.position.set(0, 0.014, -0.008);
       hair.rotation.x = -0.18;
       headGroup.add(hair);
       if (id.hasBeard) {
-        const beard = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.5), hairMat);
-        beard.scale.set(0.92, 0.9, 1.0);
-        beard.position.set(0, -0.052, 0.038);
+        const beard = new THREE.Mesh(new THREE.SphereGeometry(0.076, 12, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.5), hairMat);
+        beard.scale.set(0.92, 0.88, 0.98);
+        beard.position.set(0, -0.042, 0.03);
         headGroup.add(beard);
       }
     }
@@ -213,7 +213,8 @@ export class KashmiriHumanFactory {
 
   public spawnHuman(seed: number, customStyle?: Partial<PheranStyle>): RiggedHumanInstance {
     const group = new THREE.Group();
-    const gltf = seed % 2 === 0 && this.soldierGltf ? this.soldierGltf : this.xbotGltf || this.soldierGltf;
+    // Prefer Xbot.glb for civilian/protagonist proportions (clean articulated limbs, no military helmet)
+    const gltf = this.xbotGltf || this.soldierGltf;
 
     let mixer: THREE.AnimationMixer;
     const actions: Record<'idle' | 'walk' | 'run', THREE.AnimationAction | null> = { idle: null, walk: null, run: null };
@@ -221,6 +222,12 @@ export class KashmiriHumanFactory {
     if (gltf) {
       const clone = SkeletonUtils.clone(gltf.scene);
       clone.rotation.y = Math.PI; // Soldier/Xbot face -Z in source; flip to +Z forward
+      clone.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const m = obj as THREE.Mesh;
+          if (/head|helmet|cap/i.test(m.name)) m.visible = false;
+        }
+      });
       group.add(clone);
       mixer = new THREE.AnimationMixer(clone);
 
@@ -238,9 +245,8 @@ export class KashmiriHumanFactory {
       // Force initial skeleton pose evaluation at t=0
       mixer.update(0.016);
     } else {
-      // Rigged fallback if offline
       const dummyRoot = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.85, 6, 12), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.72, 6, 12), new THREE.MeshStandardMaterial({ color: 0x334155 }));
       body.position.y = 0.9;
       dummyRoot.add(body);
       group.add(dummyRoot);
@@ -249,7 +255,7 @@ export class KashmiriHumanFactory {
 
     const identity = this.createIdentity(seed);
     const { headGroup, eyelids, jaw } = this.createSculptedHead(seed % 12, identity);
-    headGroup.position.set(0, 1.66, 0.01);
+    headGroup.position.set(0, 1.56, 0.01);
     group.add(headGroup);
 
     const pStyle = { ...randomPheranStyle(seed), ...customStyle, isFemale: identity.isFemale };

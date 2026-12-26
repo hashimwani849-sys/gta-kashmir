@@ -18,7 +18,7 @@ export class WantedSystem {
   public escapeTimer = 0;
   public maxStarsSurvived = 0;
   public statusBanner: 'none' | 'wasted' | 'busted' = 'none';
-  private units: PoliceUnit[] = [];
+  public units: PoliceUnit[] = [];
   private barkTimer = 0;
 
   constructor(private scene: THREE.Scene, private world: WorldBuilder) {
@@ -114,7 +114,8 @@ export class WantedSystem {
         const step = Math.min(chaseSpeed, Math.max(0, dist - 6.0));
         u.pos.x += Math.sin(u.yaw) * step * dt;
         u.pos.z += Math.cos(u.yaw) * step * dt;
-        u.pos.y = u.isChopper ? 38 + Math.sin(elapsed * 2) * 2 : this.world.sampleTerrainHeight(u.pos.x, u.pos.z);
+        const onWater = this.world.isWaterAt(u.pos.x, u.pos.z);
+        u.pos.y = u.isChopper ? 38 + Math.sin(elapsed * 2) * 2 : onWater ? 0.12 : this.world.sampleTerrainHeight(u.pos.x, u.pos.z);
         u.built.group.rotation.y = u.yaw;
         for (const w of u.built.wheels) w.rotation.x += step * dt * 2;
         if (u.built.rotor) u.built.rotor.rotation.y += dt * 24;

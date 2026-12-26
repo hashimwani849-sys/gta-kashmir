@@ -44,23 +44,23 @@ html, body {
   padding: 10px 14px; border-radius: 6px; max-width: 560px; font-size: 13px; color: #fef08a;
 }
 
-/* Minimap + Bars (Bottom Left) */
+/* Minimap + Bars (Bottom Left) — Vice City Kashmir Palette */
 .hud-bottom-left {
   position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 5px;
 }
 .minimap-wrap {
   width: clamp(148px, 20vw, 224px); height: clamp(102px, 14vw, 152px);
-  border-radius: 6px; border: 3px solid rgba(15, 23, 42, 0.94);
-  overflow: hidden; background: #0d1522; box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+  border-radius: 10px; border: 2px solid rgba(34, 211, 238, 0.72);
+  overflow: hidden; background: #0d1522; box-shadow: 0 8px 24px rgba(0,0,0,0.68), 0 0 14px rgba(255, 79, 216, 0.18);
 }
 #minimap-canvas { width: 100%; height: 100%; display: block; }
 .stat-bars { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; width: clamp(148px, 20vw, 224px); }
-.bar-bg { height: 7px; background: rgba(10,14,22,0.85); border-radius: 2px; overflow: hidden; border: 1px solid rgba(255,255,255,0.16); }
+.bar-bg { height: 7px; background: rgba(10,14,22,0.88); border-radius: 2px; overflow: hidden; border: 1px solid rgba(255,255,255,0.22); }
 .bar-fill { height: 100%; transition: width 0.1s linear; }
-.bar-hp { background: #22c55e; }
-.bar-armor { background: #38bdf8; }
-.bar-spec { background: #f59e0b; }
+.bar-hp { background: linear-gradient(90deg, #ff4fd8, #fb7185); }
+.bar-armor { background: linear-gradient(90deg, #22d3ee, #38bdf8); }
+.bar-spec { background: linear-gradient(90deg, #f59e0b, #facc15); }
 
 /* Top Right HUD */
 .hud-top-right {
@@ -69,31 +69,34 @@ html, body {
 }
 .wanted-row { display: flex; gap: 4px; align-items: center; min-height: 22px; }
 .star-icon { width: 20px; height: 20px; opacity: 0.22; }
-.star-icon.lit { opacity: 1; filter: drop-shadow(0 0 8px #facc15); }
+.star-icon.lit { opacity: 1; filter: drop-shadow(0 0 8px #ff4fd8); }
 .star-icon.flashing { animation: starFlash 0.45s infinite alternate; }
 @keyframes starFlash { from { opacity: 1; } to { opacity: 0.25; } }
-.cash-box { font-family: Impact, sans-serif; font-size: clamp(22px, 3vw, 30px); color: #4ade80; text-shadow: 0 2px 8px #000; line-height: 1; }
+.cash-box {
+  font-family: Impact, sans-serif; font-size: clamp(22px, 3vw, 31px); color: #22d3ee;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.95), 0 0 10px rgba(255,79,216,0.35); line-height: 1;
+}
 .weapon-box {
-  display: flex; align-items: center; gap: 8px; background: rgba(10,15,24,0.75);
-  border: 1px solid rgba(255,255,255,0.15); padding: 5px 10px; border-radius: 6px;
+  display: flex; align-items: center; gap: 8px; background: rgba(10,15,24,0.82);
+  border: 1px solid rgba(255,79,216,0.42); padding: 5px 10px; border-radius: 6px;
 }
 .weapon-box img { width: 20px; height: 20px; }
-.ammo-txt { font-size: 12px; font-weight: 700; }
+.ammo-txt { font-size: 12px; font-weight: 700; color: #f8fafc; }
 
 /* Bottom Right */
 .hud-bottom-right {
   position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
-  text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+  text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
 }
 .street-toast {
-  background: rgba(10,15,24,0.76); border-right: 3px solid #f59e0b;
-  padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: 700;
+  background: rgba(10,15,24,0.82); border-right: 3px solid #ff4fd8;
+  padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; color: #fde68a;
 }
 .speedo-box {
-  background: rgba(10,15,24,0.78); border: 1px solid rgba(255,255,255,0.15);
-  padding: 6px 12px; border-radius: 6px; font-family: Impact, sans-serif; font-size: 24px;
+  background: rgba(10,15,24,0.82); border: 1px solid rgba(34,211,238,0.45);
+  padding: 5px 12px; border-radius: 6px; font-family: Impact, sans-serif; font-size: 23px; color: #22d3ee;
 }
-.speedo-box span { font-family: sans-serif; font-size: 10px; color: #94a3b8; }
+.speedo-box span { font-family: sans-serif; font-size: 10px; color: #f472b6; }
 
 .mission-banner {
   position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
@@ -134,10 +137,30 @@ html, body {
 #fullmap-canvas { width: 100%; height: 340px; background: #09101c; border-radius: 8px; cursor: crosshair; }
 
 .phone-shell {
-  position: fixed; right: 20px; bottom: 88px; width: 290px; max-height: 72vh; overflow-y: auto;
-  pointer-events: auto; z-index: 32; background: #0b1120; border: 3px solid #334155;
-  border-radius: 20px; padding: 14px; box-shadow: 0 18px 48px rgba(0,0,0,0.8);
+  position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: 112px; width: 290px; max-height: 62vh; overflow-y: auto;
+  pointer-events: auto; z-index: 32; background: #0b1120; border: 3px solid #22d3ee;
+  border-radius: 18px; padding: 14px; box-shadow: 0 18px 48px rgba(0,0,0,0.85), 0 0 16px rgba(255,79,216,0.22);
 }
+.radio-toast {
+  position: fixed; top: 54px; left: max(16px, env(safe-area-inset-left));
+  background: rgba(10,15,28,0.88); border-left: 4px solid #ff4fd8;
+  padding: 7px 14px; border-radius: 6px; font-family: Impact, sans-serif;
+  letter-spacing: 0.9px; font-size: 15px; color: #22d3ee; z-index: 25;
+}
+.action-prompt {
+  position: fixed; top: 88px; left: 50%; transform: translateX(-50%);
+  background: rgba(10,15,28,0.9); border: 1px solid #22d3ee;
+  padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 800; color: #fde68a; z-index: 25;
+}
+.lock-reticle {
+  position: fixed; width: 28px; height: 28px; border: 2px solid #ff4fd8; border-radius: 50%;
+  transform: translate(-50%, -50%); pointer-events: none; z-index: 15; box-shadow: 0 0 10px #ff4fd8;
+}
+.letterbox-bar {
+  position: fixed; left: 0; right: 0; height: 42px; background: #000; z-index: 28; pointer-events: none;
+}
+.letterbox-top { top: 0; }
+.letterbox-bottom { bottom: 0; }
 .meme-card {
   background: #1e293b; border-radius: 8px; padding: 10px; margin-bottom: 8px;
   border-left: 4px solid #f59e0b; font-size: 12px;
@@ -159,24 +182,32 @@ html, body {
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px;
 }
 
-/* Mobile Touch Controls */
+/* Mobile Touch Controls (Non-overlapping with Minimap & Speedo) */
 .touch-controls { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
 .touch-pad {
-  position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: 132px; width: 96px; height: 96px;
-  border-radius: 50%; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.28);
-  pointer-events: auto; touch-action: none;
+  position: fixed; left: max(154px, calc(env(safe-area-inset-left) + 146px)); bottom: max(16px, env(safe-area-inset-bottom));
+  width: 84px; height: 84px; border-radius: 50%; background: rgba(255,255,255,0.1);
+  border: 2px solid rgba(34,211,238,0.45); pointer-events: auto; touch-action: none;
 }
-.touch-knob { width: 38px; height: 38px; border-radius: 50%; background: rgba(245,158,11,0.82); position: absolute; left: 27px; top: 27px; }
+.touch-knob { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,79,216,0.85); position: absolute; left: 23px; top: 23px; }
 .touch-look {
-  position: fixed; right: 0; top: 64px; width: 42vw; height: 55vh; pointer-events: auto; touch-action: none;
+  position: fixed; right: 0; top: 64px; width: 42vw; height: 50vh; pointer-events: auto; touch-action: none;
 }
 .touch-btns {
-  position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: 92px;
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; pointer-events: auto;
+  position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(76px, calc(env(safe-area-inset-bottom) + 72px));
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; pointer-events: auto;
 }
 .touch-btn {
-  width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35);
-  background: rgba(15, 23, 42, 0.8); color: #fff; font-weight: 800; font-size: 11px;
+  width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(34,211,238,0.5);
+  background: rgba(15, 23, 42, 0.85); color: #fff; font-weight: 800; font-size: 10px;
+}
+@media (max-height: 460px), (max-width: 920px) {
+  .minimap-wrap { width: 126px; height: 84px; }
+  .stat-bars { width: 126px; }
+  .hud-bottom-right { bottom: 8px; right: 12px; }
+  .speedo-box { font-size: 18px; padding: 4px 10px; }
+  .street-toast { font-size: 10.5px; padding: 3px 8px; }
+  .phone-shell { bottom: 68px; right: 12px; max-height: 70vh; }
 }
 
 /* GTA V Exact Opening Sequence */

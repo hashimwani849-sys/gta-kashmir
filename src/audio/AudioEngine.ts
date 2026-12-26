@@ -184,21 +184,27 @@ export class AudioEngine {
     });
   }
 
-  public cycleRadio(): string {
+  public getRadioLabel(): string {
+    const labels = [
+      'Radio Off',
+      'Kash-Synth 98.3 FM • Santoor Fusion',
+      'Dal Lake Lo-Fi Sunset',
+      'Srinagar Hip-Hop 104.2',
+      'Retro Vice Koshur Classics',
+    ];
+    return labels[this.radioStation] || labels[0];
+  }
+
+  public cycleRadio(advance = true): string {
     this.unlock();
-    this.radioStation = (this.radioStation + 1) % 5;
+    if (advance) this.radioStation = (this.radioStation + 1) % 5;
+    else if (this.radioStation === 0) this.radioStation = 1;
     if (this.radioTimer !== null) {
       window.clearInterval(this.radioTimer);
       this.radioTimer = null;
     }
-    const labels = [
-      'Radio Off',
-      'Radio Kashmir 98.3 FM (Santoor Folk)',
-      'Dal Lake Lo-Fi Beats',
-      'Srinagar Hip-Hop 104.2',
-      'Retro Koshur Classics',
-    ];
-    if (this.radioStation === 0) return labels[0];
+    const label = this.getRadioLabel();
+    if (this.radioStation === 0) return label;
 
     const scales = [
       [],
@@ -222,6 +228,6 @@ export class AudioEngine {
       osc.stop(this.ctx.currentTime + 0.34);
       step++;
     }, this.radioStation === 2 ? 420 : 270);
-    return labels[this.radioStation];
+    return label;
   }
 }

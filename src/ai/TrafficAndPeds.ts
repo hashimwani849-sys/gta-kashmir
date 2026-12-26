@@ -82,22 +82,22 @@ export class TrafficAndPeds {
   }
 
   private spawnPeds() {
-    // 14 diverse rigged animated Kashmiri pedestrians (Soldier/Xbot + sculpted faces + embroidered Pherans)
-    const count = 14;
-    for (let i = 0; i < count; i++) {
+    // 14 diverse rigged animated Kashmiri pedestrians spread cleanly along Lal Chowk & Residency Rd sidewalks
+    const sidewalkSpots: [number, number][] = [
+      [-32, 232], [-32, 268], [32, 224], [32, 278], [-18, 212], [22, 210], [-14, 294], [24, 296],
+      [68, 232], [115, 228], [-68, 236], [-115, 286], [190, 228], [260, 230],
+    ];
+    for (let i = 0; i < sidewalkSpots.length; i++) {
       const rig = this.humans.spawnHuman(i + 1);
-      const ang = i * 2.1;
-      const rad = 18 + (i % 6) * 18;
-      const x = Math.cos(ang) * rad;
-      const z = 250 + Math.sin(ang) * rad;
-      const yaw = (i * 0.85) % (Math.PI * 2);
+      const [x, z] = sidewalkSpots[i];
+      const yaw = (i * 0.95) % (Math.PI * 2);
       rig.group.position.set(x, this.world.sampleTerrainHeight(x, z), z);
       rig.group.rotation.y = yaw;
       rig.setAnim('walk');
       this.scene.add(rig.group);
 
       this.peds.push({
-        rig, x, z, vx: Math.sin(yaw) * 1.5, vz: Math.cos(yaw) * 1.5,
+        rig, x, z, vx: Math.sin(yaw) * 1.4, vz: Math.cos(yaw) * 1.4,
         yaw, panicTimer: 0, hp: 70,
       });
     }

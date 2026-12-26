@@ -10,6 +10,9 @@
     "qa": "node scripts/visual_qa.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
     "@dimforge/rapier3d-compat": "^0.14.0",
     "@three.ez/instanced-mesh": "^0.3.16",
     "postprocessing": "^6.36.4",

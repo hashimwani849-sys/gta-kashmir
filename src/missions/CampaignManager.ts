@@ -133,15 +133,24 @@ export class CampaignManager {
   public waypoint: [number, number] | null = null;
   public campaignPhase: 'title' | 'cutscene' | 'playing' | 'ending_choice' | 'credits' | 'freeroam' = 'title';
   public creditsTimer = 0;
-  private marker: THREE.Mesh;
+  private marker: THREE.Group;
 
   constructor(private scene: THREE.Scene, completedIds: string[], missionIndex: number) {
     completedIds.forEach(id => this.completed.add(id));
     this.missionIndex = missionIndex;
-    this.marker = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.4, 4.4, 18, 20, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.44, side: THREE.DoubleSide })
+    this.marker = new THREE.Group();
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.9, 1.9, 5.2, 18, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
     );
+    beam.position.y = 2.6;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(2.1, 2.55, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.25;
+    this.marker.add(beam, ring);
     this.marker.visible = false;
     this.scene.add(this.marker);
   }
@@ -170,7 +179,7 @@ export class CampaignManager {
     this.subtitle = st.subtitle;
     this.timer = st.timerSec || 0;
     this.waypoint = [st.x, st.z];
-    this.marker.position.set(st.x, 9, st.z);
+    this.marker.position.set(st.x, 0.05, st.z);
     this.marker.visible = true;
     if (st.switchTo) player.switchProtagonist(st.switchTo);
     if (st.wanted) wanted.addCrime(st.wanted);
