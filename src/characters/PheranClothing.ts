@@ -113,22 +113,20 @@ export function attachKashmiriPheran(targetRoot: THREE.Object3D, style: PheranSt
 
   const pheranGroup = new THREE.Group();
 
-  // Slim open-front Kashmiri Pheran coat panels (preserves articulated arms & striding legs!)
-  const backCoat = new THREE.CylinderGeometry(0.165, 0.21, 0.72, 12, 1, true, Math.PI * 0.42, Math.PI * 1.16);
-  backCoat.scale(1.0, 1, 0.72);
-  backCoat.translate(0, 1.02, -0.02);
-  const lapelL = new THREE.BoxGeometry(0.06, 0.56, 0.08);
-  lapelL.translate(-0.11, 1.12, 0.11);
-  const lapelR = new THREE.BoxGeometry(0.06, 0.56, 0.08);
-  lapelR.translate(0.11, 1.12, 0.11);
-  const upperMerged = mergeGeometries([backCoat.toNonIndexed(), lapelL.toNonIndexed(), lapelR.toNonIndexed()], false);
+  // Full-wrap tailored Kashmiri Pheran tunic over torso + lower skirt with front side-slit (covers robot chest/back cleanly!)
+  const upperTunic = new THREE.CylinderGeometry(0.165, 0.205, 0.56, 16);
+  upperTunic.scale(1.06, 1, 0.78);
+  upperTunic.translate(0, 1.14, 0);
+  const collarTrim = new THREE.CylinderGeometry(0.125, 0.145, 0.08, 14);
+  collarTrim.translate(0, 1.43, 0);
+  const upperMerged = mergeGeometries([upperTunic.toNonIndexed(), collarTrim.toNonIndexed()], false);
   if (upperMerged) pheranGroup.add(new THREE.Mesh(upperMerged, woolMat));
 
-  // Open-front split coat tails (never covers the front thighs/legs like a cone!)
-  const hemGeo = new THREE.CylinderGeometry(0.20, 0.24, 0.46, 12, 1, true, Math.PI * 0.36, Math.PI * 1.28);
+  // Knee-length Pheran coat skirt with subtle front walking slit so legs animate cleanly
+  const hemGeo = new THREE.CylinderGeometry(0.205, 0.238, 0.44, 16, 1, true, Math.PI * 0.14, Math.PI * 1.72);
   const hemMesh = new THREE.Mesh(hemGeo, woolMat);
-  hemMesh.position.set(0, 0.56, -0.02);
-  hemMesh.scale.set(1.0, 1, 0.76);
+  hemMesh.position.set(0, 0.68, -0.01);
+  hemMesh.scale.set(1.04, 1, 0.8);
   pheranGroup.add(hemMesh);
 
   // Tailored draped Kashmiri shawl (flat shoulder wrap — zero torus life-preserver!)

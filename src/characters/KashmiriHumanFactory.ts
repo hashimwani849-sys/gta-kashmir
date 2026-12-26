@@ -194,11 +194,11 @@ export class KashmiriHumanFactory {
       headGroup.add(eye, pupil, lid);
     }
 
-    // Hair / Beard sculpture
+    // Full dark hair wrapping crown + back of skull (zero bald patches from behind!)
     if (!id.isFemale) {
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
-      hair.position.set(0, 0.014, -0.008);
-      hair.rotation.x = -0.18;
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.112, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.68), hairMat);
+      hair.position.set(0, 0.012, -0.014);
+      hair.rotation.x = -0.38;
       headGroup.add(hair);
       if (id.hasBeard) {
         const beard = new THREE.Mesh(new THREE.SphereGeometry(0.076, 12, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.5), hairMat);
@@ -222,12 +222,31 @@ export class KashmiriHumanFactory {
     if (gltf) {
       const clone = SkeletonUtils.clone(gltf.scene);
       clone.rotation.y = Math.PI; // Soldier/Xbot face -Z in source; flip to +Z forward
+
+      // Style rigged skeleton meshes so ZERO pink robot joints or soldier visor ever show!
+      const pStylePreview = { ...randomPheranStyle(seed), ...customStyle };
+      const coatMat = new THREE.MeshStandardMaterial({ color: pStylePreview.fabricColor, roughness: 0.86, metalness: 0.04 });
+      const trouserMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9, metalness: 0.05 });
+      const skinFallbackMat = new THREE.MeshStandardMaterial({ color: this.createIdentity(seed).skinHex, roughness: 0.65 });
+
       clone.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const m = obj as THREE.Mesh;
-          if (/head|helmet|cap/i.test(m.name)) m.visible = false;
+          if (/visor|helmet|head|eye/i.test(m.name)) {
+            m.visible = false;
+          } else if (/joints/i.test(m.name)) {
+            m.material = trouserMat;
+          } else if (/surface/i.test(m.name)) {
+            m.material = coatMat;
+          } else {
+            m.material = gltf === this.soldierGltf ? skinFallbackMat : coatMat;
+          }
         }
       });
+      // Hide original rig head bone cleanly so our sculpted Kashmiri head replaces it 1:1
+      const origHead = clone.getObjectByName('mixamorig:Head');
+      if (origHead) origHead.scale.setScalar(0.001);
+
       group.add(clone);
       mixer = new THREE.AnimationMixer(clone);
 

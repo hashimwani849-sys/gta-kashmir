@@ -31,7 +31,7 @@ function loadSave(): SaveState {
     cash: 5000, protagonist: 'ayaan', missionIndex: 0, completedMissions: [],
     endingChosen: null, grapplerUnlocked: false, propertiesOwned: [], stuntsLanded: 0,
     maxStarsSurvived: 0, totalPlaySec: 0, quality: isMobile ? 'mobile' : 'medium',
-    weather: 'clear', timeOfDay: 16.8, touchControls: isMobile, englishSlangMeanings: true,
+    weather: 'clear', timeOfDay: 15.2, touchControls: isMobile, englishSlangMeanings: true,
     customPlate: 'JK-01 T 4921', sumoColor: 0xf8fafc, sumoNeon: false, stocks: { CHINAR: 0, JHELUM_TECH: 0 },
   };
 }
@@ -256,6 +256,8 @@ async function boot() {
       pendingPlayMode = null;
       beginGameplay('new', true);
       skyDropActive = false;
+      player.activeVehicle = null;
+      if (player.activeRig) player.activeRig.group.visible = true;
       const gh = mapData.pois.find(p => p.id === 'ghanta_ghar') || { x: 0, z: 260 };
       player.pos.set(gh.x + 6, 0.2, gh.z + 18);
       player.camYaw = 0;

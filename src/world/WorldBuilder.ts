@@ -81,15 +81,17 @@ export class WorldBuilder {
 
   private isValidWaterPoly(w: { name: string; poly: [number, number][] }): boolean {
     if (w.poly.length < 3) return false;
-    // Never flood Lal Chowk (0, 260) or MA Road city center if an OSM marsh/relation wraps it
     if (this.pointInPoly(0, 260, w.poly) || this.pointInPoly(-200, 10, w.poly)) return false;
-    let cx = 0, cz = 0;
-    for (const [x, z] of w.poly) { cx += x; cz += z; }
+    let cx = 0, cz = 0, minZ = Infinity;
+    for (const [x, z] of w.poly) { cx += x; cz += z; if (z < minZ) minZ = z; }
     cx /= w.poly.length; cz /= w.poly.length;
+    // Never bleed water into Gulmarg snow ridge (z < -1340)
+    if (minZ < -1340 || cz < -1320) return false;
     return w.name.includes('Dal') || w.name.includes('Jhelum') || cx > 900 || (cz > 480 && cz < 860);
   }
 
   public isWaterAt(x: number, z: number): boolean {
+    if (x > 1320 && z < -1340) return false; // Exclude Gulmarg snow plateau
     if (x >= 1040 && x <= 1920 && z <= -180 && z >= -1320) return true;
     if (Math.abs(z - 620) < 42 && x >= -950 && x <= 720) return true;
     for (const w of this.map.water) {
@@ -224,8 +226,8 @@ export class WorldBuilder {
     this.waterMaterial = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
-        uSkyColor: { value: new THREE.Color(0xf48c6f) },
-        uDeepColor: { value: new THREE.Color(0x063445) },
+        uSkyColor: { value: new THREE.Color(0x52b6e8) },
+        uDeepColor: { value: new THREE.Color(0x064257) },
         uSunDir: { value: new THREE.Vector3(0.6, 0.35, -0.7).normalize() },
       },
       vertexShader: `
@@ -311,29 +313,38 @@ export class WorldBuilder {
         const dx = x2 - x1, dz = z2 - z1;
         const len = Math.hypot(dx, dz);
         if (len < 1.0) continue;
+        // Skip highway fragments running straight across Dal Lake center or Gulmarg snow peak
+        if (this.isWaterAt((x1 + x2) / 2, (z1 + z2) / 2)) continue;
+        if ((x1 + x2) / 2 > 1360 && (z1 + z2) / 2 < -1360) continue;
+
         const ang = Math.atan2(dx, dz);
         const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
 
-        // Concrete raised sidewalk + curb flanking road
-        const sw = new THREE.BoxGeometry(width + 3.4, 0.14, len + 1.4);
+        // Concrete raised sidewalk flanking road (slightly lower y than asphalt to stop z-fighting)
+        const sw = new THREE.BoxGeometry(width + 2.8, 0.12, len + 0.6);
         sw.rotateY(ang);
-        sw.translate(mx, 0.07, mz);
+        sw.translate(mx, 0.06, mz);
         sidewalkGeoms.push(sw.toNonIndexed());
 
-        // Crisp asphalt surface cleanly sitting above valley ground
-        const g = new THREE.BoxGeometry(width, 0.18, len + 1.2);
+        // Crisp asphalt surface cleanly sitting above sidewalk & valley ground
+        const g = new THREE.BoxGeometry(width, 0.16, len + 0.8);
         g.rotateY(ang);
         g.translate(mx, 0.11, mz);
         roadGeoms.push(g.toNonIndexed());
 
         if (width >= 9 && len > 8) {
-          const sg = new THREE.BoxGeometry(0.28, 0.04, len * 0.68);
+          const sg = new THREE.BoxGeometry(0.28, 0.03, len * 0.66);
           sg.rotateY(ang);
-          sg.translate(mx, 0.21, mz);
+          sg.translate(mx, 0.20, mz);
           stripeGeoms.push(sg.toNonIndexed());
         }
       }
     }
+
+    // Smooth central Lal Chowk plaza apron around Ghanta Ghar
+    const plazaDisk = new THREE.CylinderGeometry(24, 24, 0.17, 32);
+    plazaDisk.translate(0, 0.115, 260);
+    roadGeoms.push(plazaDisk.toNonIndexed());
 
     const swMesh = mergeGeometries(sidewalkGeoms, false);
     if (swMesh) {
@@ -385,12 +396,12 @@ export class WorldBuilder {
 
     const addBuilding = (cx: number, cz: number, w: number, d: number, h: number, roofKind: string, addWin = true, addSign = true) => {
       if (this.isWaterAt(cx, cz)) return;
-      // Leave driving plaza clear directly around Ghanta Ghar & immediate hero spawns
-      if (Math.hypot(cx - 0, cz - 260) < 28) return;
-      if (Math.hypot(cx - 8, cz - 246) < 18) return;
+      const bMinX = cx - w / 2, bMaxX = cx + w / 2, bMinZ = cz - d / 2, bMaxZ = cz + d / 2;
+      // Exclude ANY building whose footprint or overhanging roof touches Ghanta Ghar Plaza or player/vehicle spawn!
+      if (bMaxX > -38 && bMinX < 38 && bMaxZ > 214 && bMinZ < 304) return;
       if (cx > 1020 && cz < -170 && cz > -1450) return;
 
-      const col: BuildingCollider = { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, height: h };
+      const col: BuildingCollider = { minX: bMinX, maxX: bMaxX, minZ: bMinZ, maxZ: bMaxZ, height: h };
       this.colliders.push(col);
       for (let gx = Math.floor(col.minX / this.GRID_CELL); gx <= Math.floor(col.maxX / this.GRID_CELL); gx++) {
         for (let gz = Math.floor(col.minZ / this.GRID_CELL); gz <= Math.floor(col.maxZ / this.GRID_CELL); gz++) {
@@ -430,16 +441,16 @@ export class WorldBuilder {
       }
     };
 
-    // Authored Hero Lal Chowk, Residency Rd & Boulevard Kashmir streetscapes right around spawn!
+    // Authored Hero Lal Chowk, Residency Rd & Boulevard Kashmir streetscapes cleanly framing the plaza!
     const authoredBlocks: [number, number, number, number, number, string][] = [
-      [-42, 232, 16, 12, 11, 'pitched_green'],
-      [-44, 272, 15, 13, 13, 'pitched_red'],
-      [44, 224, 18, 12, 10, 'pitched_red'],
-      [46, 278, 16, 14, 12, 'pitched_silver'],
-      [-26, 206, 18, 11, 10, 'pitched_green'],
-      [28, 204, 17, 11, 11, 'pitched_red'],
-      [-18, 308, 19, 12, 14, 'pitched_silver'],
-      [26, 312, 18, 12, 12, 'pitched_green'],
+      [-52, 234, 16, 12, 11, 'pitched_green'],
+      [-54, 276, 15, 13, 13, 'pitched_red'],
+      [54, 224, 18, 12, 10, 'pitched_red'],
+      [56, 282, 16, 14, 12, 'pitched_silver'],
+      [-28, 198, 18, 11, 10, 'pitched_green'],
+      [28, 196, 17, 11, 11, 'pitched_red'],
+      [-22, 320, 19, 12, 14, 'pitched_silver'],
+      [28, 322, 18, 12, 12, 'pitched_green'],
       [84, 222, 18, 14, 13, 'pitched_red'],
       [92, 286, 18, 14, 11, 'pitched_green'],
       [-92, 228, 18, 13, 12, 'pitched_silver'],
@@ -628,9 +639,10 @@ export class WorldBuilder {
     // Rich Gulmarg / Zabarwan Snow Ridge around (1680, -1620): Deodar pines, ski huts, snow rocks & groomed tracks
     const cx = 1680, cz = -1620;
     const treeCount = 64;
-    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.52, 5.2, 7);
-    const foliageGeo = new THREE.ConeGeometry(2.8, 7.6, 7);
-    const snowCapGeo = new THREE.ConeGeometry(2.4, 3.4, 7);
+    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.52, 4.6, 7);
+    const lowerCone = new THREE.ConeGeometry(3.2, 5.4, 7);
+    const upperCone = new THREE.ConeGeometry(2.4, 4.2, 7);
+    const snowCapGeo = new THREE.ConeGeometry(2.35, 3.1, 7);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.92 });
     const pineMat = new THREE.MeshStandardMaterial({ color: 0x183d2e, roughness: 0.85 });
     const snowMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 });
@@ -639,26 +651,28 @@ export class WorldBuilder {
       shader.uniforms.uTime = this.windUniforms.uTime;
       shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n  float swayAmt = max(0.0, (position.y + 3.0) * 0.04);\n  transformed.x += sin(uTime * 1.9 + position.y) * swayAmt;'
+        '#include <begin_vertex>\n  float swayAmt = max(0.0, (position.y + 3.0) * 0.035);\n  transformed.x += sin(uTime * 1.9 + position.y) * swayAmt;'
       );
     };
     pineMat.customProgramCacheKey = () => 'deodar_wind_v1';
 
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
-    const pines = new THREE.InstancedMesh(foliageGeo, pineMat, treeCount);
+    const pinesLo = new THREE.InstancedMesh(lowerCone, pineMat, treeCount);
+    const pinesHi = new THREE.InstancedMesh(upperCone, pineMat, treeCount);
     const caps = new THREE.InstancedMesh(snowCapGeo, snowMat, treeCount);
     const d = new THREE.Object3D();
     for (let i = 0; i < treeCount; i++) {
       const ang = i * 2.39996;
-      const rad = 28 + (i % 16) * 14;
+      const rad = 26 + (i % 16) * 14;
       const tx = cx + Math.cos(ang) * rad;
       const tz = cz + Math.sin(ang) * rad;
       const ty = this.sampleTerrainHeight(tx, tz);
-      d.position.set(tx, ty + 2.4, tz); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); trunks.setMatrixAt(i, d.matrix);
-      d.position.set(tx, ty + 6.4, tz); d.rotation.set(0, i * 0.5, 0); d.updateMatrix(); pines.setMatrixAt(i, d.matrix);
-      d.position.set(tx, ty + 8.6, tz); d.updateMatrix(); caps.setMatrixAt(i, d.matrix);
+      d.position.set(tx, ty + 2.1, tz); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); trunks.setMatrixAt(i, d.matrix);
+      d.position.set(tx, ty + 4.4, tz); d.rotation.set(0, i * 0.5, 0); d.updateMatrix(); pinesLo.setMatrixAt(i, d.matrix);
+      d.position.set(tx, ty + 6.9, tz); d.updateMatrix(); pinesHi.setMatrixAt(i, d.matrix);
+      d.position.set(tx, ty + 7.65, tz); d.updateMatrix(); caps.setMatrixAt(i, d.matrix);
     }
-    this.scene.add(trunks, pines, caps);
+    this.scene.add(trunks, pinesLo, pinesHi, caps);
 
     // Timber Ski Huts + Groomed Snowmobile Trail Markers
     const hutLanternMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xffb74d, emissiveIntensity: 2.0 });
@@ -791,16 +805,16 @@ export class WorldBuilder {
     this.weatherPoints.visible = false;
     this.scene.add(this.weatherPoints);
 
-    // Wind-blown autumn Chinar leaves
-    const lPos = new Float32Array(180 * 3);
-    for (let i = 0; i < 180; i++) {
-      lPos[i * 3] = (Math.random() - 0.5) * 140;
-      lPos[i * 3 + 1] = 1 + Math.random() * 14;
-      lPos[i * 3 + 2] = (Math.random() - 0.5) * 140;
+    // Wind-blown autumn Chinar leaves (subtle non-intrusive drift)
+    const lPos = new Float32Array(70 * 3);
+    for (let i = 0; i < 70; i++) {
+      lPos[i * 3] = (Math.random() - 0.5) * 120;
+      lPos[i * 3 + 1] = 2 + Math.random() * 14;
+      lPos[i * 3 + 2] = (Math.random() - 0.5) * 120;
     }
     const lGeo = new THREE.BufferGeometry();
     lGeo.setAttribute('position', new THREE.BufferAttribute(lPos, 3));
-    this.chinarLeaves = new THREE.Points(lGeo, new THREE.PointsMaterial({ color: 0xea580c, size: 0.42, transparent: true, opacity: 0.85 }));
+    this.chinarLeaves = new THREE.Points(lGeo, new THREE.PointsMaterial({ color: 0xea580c, size: 0.24, transparent: true, opacity: 0.65 }));
     this.scene.add(this.chinarLeaves);
   }
 
@@ -823,16 +837,19 @@ export class WorldBuilder {
     this.sunLight.position.set(Math.cos(sunAngle) * 700, elev * 750, 420);
 
     let skyHex = 0x7cb7e8;
+    let waterReflectionHex = 0x56bce8;
     if (!isDay) {
       skyHex = 0x091124;
+      waterReflectionHex = 0x1e3a5f;
       this.sunLight.intensity = 0.35;
       this.sunLight.color.setHex(0x8aa8d6);
       this.ambientLight.intensity = this.pddBlackout ? 0.16 : 0.34;
     } else if (t > 16.5 || t < 7.5 || this.weatherMode === 'golden') {
-      // Vice City Neon-Chinar Sunset sky palette
-      skyHex = 0xd96b70;
+      // Vice City Neon-Chinar Sunset sky palette with golden-teal water
+      skyHex = 0xd98a5f;
+      waterReflectionHex = 0xe6a168;
       this.sunLight.intensity = 2.0;
-      this.sunLight.color.setHex(0xff9d5c);
+      this.sunLight.color.setHex(0xffb56b);
       this.ambientLight.intensity = 0.58;
     } else {
       this.sunLight.intensity = 2.15;
@@ -840,8 +857,8 @@ export class WorldBuilder {
       this.ambientLight.intensity = 0.64;
     }
 
-    if (this.weatherMode === 'rain') skyHex = 0x475569;
-    if (this.weatherMode === 'snow') skyHex = 0xb8c8d8;
+    if (this.weatherMode === 'rain') { skyHex = 0x475569; waterReflectionHex = 0x64748b; }
+    if (this.weatherMode === 'snow') { skyHex = 0xb8c8d8; waterReflectionHex = 0x94b8d0; }
 
     if (!this.envTexture || !isDay || this.weatherMode !== 'clear') {
       this.scene.background = new THREE.Color(skyHex);
@@ -850,7 +867,7 @@ export class WorldBuilder {
     }
     (this.scene.fog as THREE.FogExp2).color.setHex(skyHex);
     (this.scene.fog as THREE.FogExp2).density = this.weatherMode === 'rain' || this.weatherMode === 'snow' ? 0.00085 : 0.00038;
-    this.waterMaterial?.uniforms.uSkyColor.value.setHex(skyHex);
+    this.waterMaterial?.uniforms.uSkyColor.value.setHex(waterReflectionHex);
 
     if (this.streetBulbMat) {
       this.streetBulbMat.emissiveIntensity = this.pddBlackout ? 0.02 : !isDay ? 3.2 : 0.35;
