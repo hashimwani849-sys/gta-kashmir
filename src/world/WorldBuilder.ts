@@ -47,7 +47,7 @@ export class WorldBuilder {
 
   public sampleTerrainHeight(x: number, z: number): number {
     if (this.isWaterAt(x, z)) return -1.25;
-    if (Math.abs(x) < 1200 && Math.abs(z) < 1100) return 0.0;
+    if (Math.abs(x) < 1600 && Math.abs(z) < 1250) return 0.0;
     // Smooth Gulmarg ski ridge plateau around (1680, -1620)
     const gdx = x - 1680, gdz = z + 1620;
     const gDist = Math.hypot(gdx, gdz);
@@ -341,9 +341,10 @@ export class WorldBuilder {
       }
     }
 
-    // Smooth central Lal Chowk plaza apron around Ghanta Ghar
+    // Smooth central Lal Chowk plaza apron around Ghanta Ghar (OSM or fallback coord)
+    const gh = this.map.pois.find(p => p.id === 'ghanta_ghar') || { x: 0, z: 260 };
     const plazaDisk = new THREE.CylinderGeometry(24, 24, 0.17, 32);
-    plazaDisk.translate(0, 0.115, 260);
+    plazaDisk.translate(gh.x, 0.115, gh.z);
     roadGeoms.push(plazaDisk.toNonIndexed());
 
     const swMesh = mergeGeometries(sidewalkGeoms, false);
@@ -394,10 +395,12 @@ export class WorldBuilder {
     const winGeoms: THREE.BufferGeometry[] = [];
     const neonFrameGeoms: THREE.BufferGeometry[] = [];
 
+    const gh = this.map.pois.find(p => p.id === 'ghanta_ghar') || { x: 0, z: 260 };
     const addBuilding = (cx: number, cz: number, w: number, d: number, h: number, roofKind: string, addWin = true, addSign = true) => {
       if (this.isWaterAt(cx, cz)) return;
       const bMinX = cx - w / 2, bMaxX = cx + w / 2, bMinZ = cz - d / 2, bMaxZ = cz + d / 2;
-      // Exclude ANY building whose footprint or overhanging roof touches Ghanta Ghar Plaza or player/vehicle spawn!
+      // Exclude ANY building whose footprint or overhanging roof touches Ghanta Ghar Plaza or spawn!
+      if (bMaxX > gh.x - 42 && bMinX < gh.x + 42 && bMaxZ > gh.z - 42 && bMinZ < gh.z + 42) return;
       if (bMaxX > -38 && bMinX < 38 && bMaxZ > 214 && bMinZ < 304) return;
       if (cx > 1020 && cz < -170 && cz > -1450) return;
 
@@ -441,20 +444,20 @@ export class WorldBuilder {
       }
     };
 
-    // Authored Hero Lal Chowk, Residency Rd & Boulevard Kashmir streetscapes cleanly framing the plaza!
+    // Authored Hero Lal Chowk, Residency Rd & Boulevard Kashmir streetscapes cleanly framing Ghanta Ghar!
     const authoredBlocks: [number, number, number, number, number, string][] = [
-      [-52, 234, 16, 12, 11, 'pitched_green'],
-      [-54, 276, 15, 13, 13, 'pitched_red'],
-      [54, 224, 18, 12, 10, 'pitched_red'],
-      [56, 282, 16, 14, 12, 'pitched_silver'],
-      [-28, 198, 18, 11, 10, 'pitched_green'],
-      [28, 196, 17, 11, 11, 'pitched_red'],
-      [-22, 320, 19, 12, 14, 'pitched_silver'],
-      [28, 322, 18, 12, 12, 'pitched_green'],
-      [84, 222, 18, 14, 13, 'pitched_red'],
-      [92, 286, 18, 14, 11, 'pitched_green'],
-      [-92, 228, 18, 13, 12, 'pitched_silver'],
-      [-88, 294, 16, 13, 14, 'pitched_red'],
+      [gh.x - 54, gh.z - 26, 16, 12, 11, 'pitched_green'],
+      [gh.x - 56, gh.z + 18, 15, 13, 13, 'pitched_red'],
+      [gh.x + 56, gh.z - 32, 18, 12, 10, 'pitched_red'],
+      [gh.x + 58, gh.z + 24, 16, 14, 12, 'pitched_silver'],
+      [gh.x - 28, gh.z - 58, 18, 11, 10, 'pitched_green'],
+      [gh.x + 28, gh.z - 60, 17, 11, 11, 'pitched_red'],
+      [gh.x - 24, gh.z + 60, 19, 12, 14, 'pitched_silver'],
+      [gh.x + 28, gh.z + 62, 18, 12, 12, 'pitched_green'],
+      [gh.x + 92, gh.z - 30, 18, 14, 13, 'pitched_red'],
+      [gh.x + 96, gh.z + 32, 18, 14, 11, 'pitched_green'],
+      [gh.x - 94, gh.z - 28, 18, 13, 12, 'pitched_silver'],
+      [gh.x - 90, gh.z + 36, 16, 13, 14, 'pitched_red'],
       [155, 225, 20, 14, 13, 'pitched_green'],
       [220, 222, 18, 14, 11, 'pitched_red'],
       [310, 202, 20, 14, 12, 'pitched_silver'], // Kashmir Customs backdrop

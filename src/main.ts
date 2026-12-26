@@ -261,13 +261,13 @@ async function boot() {
       player.activeVehicle = null;
       if (player.activeRig) player.activeRig.group.visible = true;
       const gh = mapData.pois.find(p => p.id === 'ghanta_ghar') || { x: 0, z: 260 };
-      player.pos.set(gh.x + 6, 0.2, gh.z + 18);
-      player.camYaw = 0;
+      player.pos.set(gh.x + 10, 0.2, gh.z + 22);
+      player.camYaw = 0.28;
       player.camPitch = 0.14;
       const amb = vehicles.vehicles.find(v => v.kind === 'ambassador');
-      if (amb) amb.pos.set(gh.x - 4, 0.2, gh.z + 10);
+      if (amb) amb.pos.set(gh.x - 10, 0.2, gh.z + 14);
       const sumo = vehicles.vehicles.find(v => v.kind === 'sumo');
-      if (sumo) sumo.pos.set(gh.x + 12, 0.2, gh.z + 8);
+      if (sumo) sumo.pos.set(gh.x + 18, 0.2, gh.z + 12);
       player.update(0.016, performance.now() / 1000, camera, false);
     },
     spawnAmbassadorAndSumo() {
@@ -275,7 +275,7 @@ async function boot() {
       const gh = mapData.pois.find(p => p.id === 'ghanta_ghar') || { x: 0, z: 260 };
       const amb = vehicles.vehicles.find(v => v.kind === 'ambassador');
       if (amb) {
-        amb.pos.set(gh.x + 4, 0.2, gh.z + 12); amb.yaw = 0.35;
+        amb.pos.set(gh.x + 14, 0.2, gh.z + 16); amb.yaw = 0.65;
         player.activeVehicle = amb;
         if (player.activeRig) player.activeRig.group.visible = false;
         player.camYaw = amb.yaw + Math.PI;
