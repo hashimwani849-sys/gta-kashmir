@@ -173,11 +173,16 @@ export class OpeningSequence {
     this.setProgress(100, 'Loading Story Mode...');
   }
 
-  public triggerPlay(mode: 'new' | 'continue' | 'freeroam') {
+  public triggerPlay(mode: 'new' | 'continue' | 'freeroam', immediate = false) {
     if (this.stage === 'done') return;
     this.stage = 'done';
     this.theme.fadeOutAndStop();
     cancelAnimationFrame(this.rafId);
+    if (immediate) {
+      this.root.style.display = 'none';
+      this.onLaunch(mode);
+      return;
+    }
     this.root.style.transition = 'opacity 0.55s ease';
     this.root.style.opacity = '0';
     window.setTimeout(() => {

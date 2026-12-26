@@ -258,6 +258,12 @@ html, body {
   z-index: 6; background: rgba(0,0,0,0.68); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.22);
   padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
 }
+@media (max-height: 460px), (max-width: 900px) {
+  .op-tip-bar { max-width: 42vw; font-size: 11px; padding: 5px 10px; }
+  .op-prompts { bottom: 54px; gap: 6px; }
+  .op-prompt-btn { padding: 7px 11px; font-size: 11px; }
+  .op-loading-bar { padding: 6px 12px; font-size: 12px; }
+}
 .op-audio-hint {
   position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
   z-index: 8; background: rgba(0,0,0,0.75); border: 1px solid rgba(245,158,11,0.5);

@@ -152,7 +152,7 @@ export class TrafficAndPeds {
         t.mesh.rotation.y = Math.atan2(t.yukaVeh.velocity.x, t.yukaVeh.velocity.z);
         for (const w of t.wheels) w.rotation.x += dt * 7.5;
       }
-      t.mesh.visible = (p.x - playerPos.x) ** 2 + (p.z - playerPos.z) ** 2 < 145 * 145;
+      t.mesh.visible = (p.x - playerPos.x) ** 2 + (p.z - playerPos.z) ** 2 < 110 * 110;
     }
 
     for (const p of this.peds) {
@@ -176,7 +176,7 @@ export class TrafficAndPeds {
       const py = this.world.sampleTerrainHeight(p.x, p.z);
       p.rig.group.position.set(p.x, py, p.z);
       p.rig.group.rotation.y = p.yaw;
-      p.rig.group.visible = (p.x - playerPos.x) ** 2 + (p.z - playerPos.z) ** 2 < 110 * 110;
+      p.rig.group.visible = (p.x - playerPos.x) ** 2 + (p.z - playerPos.z) ** 2 < 80 * 80;
       if (p.rig.group.visible) p.rig.updateVisuals(dt, elapsed, false, winterMode);
     }
   }

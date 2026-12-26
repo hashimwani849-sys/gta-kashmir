@@ -225,23 +225,50 @@ async function boot() {
 
   (window as unknown as Record<string, unknown>).__GTA_QA__ = {
     jumpToOpeningSlide(idx: number) { opening.jumpToSlidesForQA(idx); },
-    dropIntoLalChowk() { opening.triggerPlay('new'); beginGameplay('new', true); },
+    dropIntoLalChowk() {
+      opening.triggerPlay('new', true);
+      pendingPlayMode = null;
+      beginGameplay('new', true);
+      skyDropActive = false;
+      player.pos.set(4, 0, 240);
+      player.camYaw = 0;
+      player.camPitch = 0.16;
+      player.update(0.016, performance.now() / 1000, camera, false);
+    },
     spawnAmbassadorAndSumo() {
+      skyDropActive = false;
       const amb = vehicles.vehicles.find(v => v.kind === 'ambassador');
-      if (amb) { amb.pos.set(8, 0, 248); player.activeVehicle = amb; if (player.activeRig) player.activeRig.group.visible = false; }
+      if (amb) {
+        amb.pos.set(8, 0, 248); amb.yaw = 0.35;
+        player.activeVehicle = amb;
+        if (player.activeRig) player.activeRig.group.visible = false;
+        player.camYaw = amb.yaw + Math.PI;
+        player.update(0.016, performance.now() / 1000, camera, false);
+      }
     },
     spawnSnowmobileRidge() {
+      skyDropActive = false;
       const sm = vehicles.vehicles.find(v => v.kind === 'snowmobile');
       if (sm) {
         sm.pos.set(1680, world.sampleTerrainHeight(1680, -1620), -1620);
+        sm.yaw = 0.4;
         player.switchProtagonist('zaid');
         player.activeVehicle = sm;
         if (player.activeRig) player.activeRig.group.visible = false;
+        player.camYaw = sm.yaw + Math.PI;
+        player.update(0.016, performance.now() / 1000, camera, true);
       }
     },
     viewDalLake() {
+      skyDropActive = false;
       const boat = vehicles.vehicles.find(v => v.kind === 'shikara');
-      if (boat) { boat.pos.set(1240, 0.05, -520); player.activeVehicle = boat; if (player.activeRig) player.activeRig.group.visible = false; }
+      if (boat) {
+        boat.pos.set(1120, 0.08, -320); boat.yaw = 0.7;
+        player.activeVehicle = boat;
+        if (player.activeRig) player.activeRig.group.visible = false;
+        player.camYaw = boat.yaw + Math.PI;
+        player.update(0.016, performance.now() / 1000, camera, false);
+      }
     },
     openPhone() { hud.togglePhone(); },
     triggerFinaleCredits() {

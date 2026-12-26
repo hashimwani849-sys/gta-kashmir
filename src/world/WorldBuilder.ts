@@ -149,38 +149,32 @@ export class WorldBuilder {
     const colors = new Float32Array(pos.count * 3);
 
     for (let i = 0; i < pos.count; i++) {
-      const h = heights[i] ?? 0;
-      pos.setY(i, h - 0.14);
-      if (h < 8) {
-        colors[i * 3] = 0.27; colors[i * 3 + 1] = 0.36; colors[i * 3 + 2] = 0.23;
-      } else if (h < 105) {
-        const t = (h - 8) / 97;
-        colors[i * 3] = 0.27 + t * 0.19; colors[i * 3 + 1] = 0.37 - t * 0.03; colors[i * 3 + 2] = 0.23 + t * 0.11;
+      const x = pos.getX(i), z = pos.getZ(i), h = heights[i] ?? 0;
+      const inWater = this.isWaterAt(x, z) && h < 4;
+      pos.setY(i, inWater ? -1.4 : Math.max(0.0, h));
+      if (h > 22 || (x > 1280 && z < -1250)) {
+        colors[i * 3] = 0.95; colors[i * 3 + 1] = 0.97; colors[i * 3 + 2] = 1.0;
+      } else if (h < 8) {
+        colors[i * 3] = 0.36; colors[i * 3 + 1] = 0.45; colors[i * 3 + 2] = 0.28;
       } else {
-        const t = Math.min(1, (h - 105) / 100);
-        colors[i * 3] = 0.46 + t * 0.5; colors[i * 3 + 1] = 0.44 + t * 0.52; colors[i * 3 + 2] = 0.42 + t * 0.54;
+        const t = (h - 8) / 14;
+        colors[i * 3] = 0.36 + t * 0.2; colors[i * 3 + 1] = 0.45 - t * 0.04; colors[i * 3 + 2] = 0.28 + t * 0.14;
       }
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     (geo as unknown as { computeBoundsTree: () => void }).computeBoundsTree?.();
 
-    const texLoader = new THREE.TextureLoader();
-    const rockTex = texLoader.load('./assets/textures/rock_grass_diffuse.jpg');
-    rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping;
-    rockTex.repeat.set(28, 28);
-    rockTex.colorSpace = THREE.SRGBColorSpace;
-
-    // Color NE Gulmarg Snow Ridge sector bright snow-white too
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i), h = heights[i] ?? 0;
-      if (h > 22 || (x > 1280 && z < -1250)) {
-        colors[i * 3] = 0.94; colors[i * 3 + 1] = 0.96; colors[i * 3 + 2] = 0.99;
+    const groundTex = this.makeCanvasTex((ctx, w, h) => {
+      ctx.fillStyle = '#9aa88c';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 3200; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
+        ctx.fillRect((i * 73) % w, (i * 139) % h, 2, 2);
       }
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    }, 256, 256, 40);
 
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: rockTex, roughness: 0.9 }));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex, roughness: 0.92 }));
     mesh.receiveShadow = true;
     this.scene.add(mesh);
   }
@@ -232,7 +226,7 @@ export class WorldBuilder {
       const m = mergeGeometries(geoms, false);
       if (m) {
         const waterMesh = new THREE.Mesh(m, this.waterMaterial);
-        waterMesh.position.y = 0.05;
+        waterMesh.position.y = -0.15;
         this.scene.add(waterMesh);
       }
     }
