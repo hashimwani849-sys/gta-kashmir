@@ -61,9 +61,19 @@ export class WorldBuilder {
     return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
   }
 
+  private isValidWaterPoly(w: { name: string; poly: [number, number][] }): boolean {
+    if (w.poly.length < 3) return false;
+    // Never flood Lal Chowk (0, 260) or MA Road city center if an OSM marsh/relation wraps it
+    if (this.pointInPoly(0, 260, w.poly) || this.pointInPoly(-200, 10, w.poly)) return false;
+    let cx = 0, cz = 0;
+    for (const [x, z] of w.poly) { cx += x; cz += z; }
+    cx /= w.poly.length; cz /= w.poly.length;
+    return w.name.includes('Dal') || w.name.includes('Jhelum') || cx > 900 || (cz > 480 && cz < 860);
+  }
+
   public isWaterAt(x: number, z: number): boolean {
     for (const w of this.map.water) {
-      if (this.pointInPoly(x, z, w.poly)) return true;
+      if (this.isValidWaterPoly(w) && this.pointInPoly(x, z, w.poly)) return true;
     }
     return false;
   }
@@ -213,7 +223,7 @@ export class WorldBuilder {
 
     const geoms: THREE.BufferGeometry[] = [];
     for (const w of this.map.water) {
-      if (w.poly.length < 3) continue;
+      if (!this.isValidWaterPoly(w)) continue;
       const shape = new THREE.Shape();
       shape.moveTo(w.poly[0][0], -w.poly[0][1]);
       for (let i = 1; i < w.poly.length; i++) shape.lineTo(w.poly[i][0], -w.poly[i][1]);

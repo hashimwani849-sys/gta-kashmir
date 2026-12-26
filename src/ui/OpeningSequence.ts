@@ -128,20 +128,30 @@ export class OpeningSequence {
     this.root.querySelector('#op-play-free')!.addEventListener('click', () => this.triggerPlay('freeroam'));
     this.root.querySelector('#op-settings')!.addEventListener('click', () => this.onOpenSettings());
     this.root.querySelector('#op-skip-btn')!.addEventListener('click', () => this.triggerPlay('new'));
-    this.mountSlideDOM(0);
+    this.mountSlideDOM(0, true);
   }
 
-  private mountSlideDOM(idx: number) {
+  private mountSlideDOM(idx: number, instant = false) {
     const s = this.slides[idx % this.slides.length];
     const layer = this.root.querySelector('#op-slide-layer') as HTMLElement;
     const rawFallback = `./assets/opening/raw/${s.id}.png`;
+    const frame = document.createElement('div');
+    frame.className = instant ? 'op-slide-frame active' : 'op-slide-frame';
     if (s.parallax && s.bg && s.fg) {
-      layer.innerHTML = `
+      frame.innerHTML = `
         <img class="op-img-bg" src="${s.bg}" onerror="this.src='${s.clean}'" alt="Kashmir BG" />
         <img class="op-img-fg" src="${s.fg}" onerror="this.style.display='none'" alt="Kashmir FG" />
       `;
     } else {
-      layer.innerHTML = `<img class="op-img-clean" src="${s.clean}" onerror="this.src='${rawFallback}'" alt="GTA Kashmir Slide" />`;
+      frame.innerHTML = `<img class="op-img-clean" src="${s.clean}" onerror="this.src='${rawFallback}'" alt="GTA Kashmir Slide" />`;
+    }
+    const prev = Array.from(layer.children);
+    layer.appendChild(frame);
+    if (instant) {
+      prev.forEach(p => p.remove());
+    } else {
+      requestAnimationFrame(() => frame.classList.add('active'));
+      window.setTimeout(() => prev.forEach(p => p.remove()), 1250);
     }
   }
 
@@ -169,7 +179,7 @@ export class OpeningSequence {
     (this.root.querySelector('#op-badge') as HTMLElement).style.display = 'none';
     (this.root.querySelector('#op-legal') as HTMLElement).style.display = 'none';
     (this.root.querySelector('#op-slides') as HTMLElement).style.display = 'block';
-    this.mountSlideDOM(slideIndex);
+    this.mountSlideDOM(slideIndex, true);
     this.setProgress(100, 'Loading Story Mode...');
   }
 

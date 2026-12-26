@@ -41,7 +41,7 @@ jobs:
 
       - name: Install Python deps, clean 4 opening slides & fetch Kashmir map/assets
         run: |
-          pip install -q requests opencv-python-headless pillow numpy
+          pip install -q requests opencv-python-headless pillow numpy rembg onnxruntime
           python3 scripts/prep_opening_screens.py
           python3 scripts/fetch_internet_assets.py
           python3 - << 'PY'

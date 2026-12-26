@@ -253,6 +253,7 @@ async function boot() {
         sm.pos.set(1680, world.sampleTerrainHeight(1680, -1620), -1620);
         sm.yaw = 0.4;
         player.switchProtagonist('zaid');
+        player.switchBlend = 0;
         player.activeVehicle = sm;
         if (player.activeRig) player.activeRig.group.visible = false;
         player.camYaw = sm.yaw + Math.PI;

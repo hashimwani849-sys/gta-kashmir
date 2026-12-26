@@ -20,11 +20,11 @@ except Exception:
 def build_cleanup_mask(h: int, w: int, slide_idx: int) -> np.ndarray:
     mask = np.zeros((h, w), dtype=np.uint8)
     # Bottom-right "LOADING STORY MODE... 18%" bar + circular spinner + Gemini sparkle
-    y0, x0 = int(0.865 * h), int(0.735 * w)
+    y0, x0 = int(0.855 * h), int(0.725 * w)
     mask[y0:h, x0:w] = 255
     # Bottom-left copyright line on slide 1
     if slide_idx == 1:
-        mask[int(0.958 * h):h, 0:int(0.38 * w)] = 255
+        mask[int(0.945 * h):h, 0:int(0.42 * w)] = 255
     return mask
 
 
@@ -48,46 +48,38 @@ def apply_cinema_grade(bgr: np.ndarray, seed: int) -> np.ndarray:
 
 
 def extract_fg_bg(bgr: np.ndarray, slide_idx: int):
+    """Extract 2.5D parallax fg/bg ONLY via rembg with strict halo-free quality gate.
+    Never uses grabCut so there are zero smudged background artifacts."""
+    if not HAS_REMBG:
+        return None, None
     h, w = bgr.shape[:2]
-    alpha = None
-
-    if HAS_REMBG:
-        try:
-            rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-            rgba = np.array(rembg_remove(Image.fromarray(rgb)))
-            alpha = rgba[:, :, 3]
-        except Exception:
-            alpha = None
-
-    if alpha is None:
-        # GrabCut seeded on central hero subject (excluding top-left GTA Kashmir logo)
-        gc_mask = np.full((h, w), cv2.GC_PR_BGD, dtype=np.uint8)
-        gc_mask[0:int(0.45 * h), 0:int(0.24 * w)] = cv2.GC_BGD  # Keep logo on static/bg cleanly
-        gc_mask[int(0.14 * h):int(0.95 * h), int(0.22 * w):int(0.84 * w)] = cv2.GC_PR_FGD
-        gc_mask[int(0.32 * h):int(0.88 * h), int(0.34 * w):int(0.68 * w)] = cv2.GC_FGD
-        bgd_model = np.zeros((1, 65), np.float64)
-        fgd_model = np.zeros((1, 65), np.float64)
-        try:
-            cv2.grabCut(bgr, gc_mask, None, bgd_model, fgd_model, 3, cv2.GC_INIT_WITH_MASK)
-            alpha = np.where((gc_mask == cv2.GC_FGD) | (gc_mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
-        except Exception:
-            return None, None
+    try:
+        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        rgba = np.array(rembg_remove(Image.fromarray(rgb)))
+        alpha = rgba[:, :, 3]
+    except Exception:
+        return None, None
 
     # Exclude top-left logo box from moving foreground so logo never tears
     alpha[0:int(0.46 * h), 0:int(0.25 * w)] = 0
     fg_frac = float(np.count_nonzero(alpha > 128)) / float(h * w)
-    if fg_frac < 0.12 or fg_frac > 0.72:
+    if fg_frac < 0.14 or fg_frac > 0.50:
         return None, None
 
-    # Clean 1.5px feathered edges
-    alpha_soft = cv2.GaussianBlur(alpha, (5, 5), 1.5)
-    rgba = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGBA)
-    rgba[:, :, 3] = alpha_soft
+    # Quality gate: reject fragmented masks with many small holes/islands
+    num_labels, _ = cv2.connectedComponents((alpha > 128).astype(np.uint8))
+    if num_labels > 18:
+        return None, None
 
-    # Dilate mask by 12px and inpaint background so counter-drift never reveals ghost halo
+    # Erode 1px then 1.5px feather to prevent white halos
+    eroded = cv2.erode(alpha, np.ones((3, 3), np.uint8), iterations=1)
+    alpha_soft = cv2.GaussianBlur(eroded, (5, 5), 1.5)
+    out_rgba = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGBA)
+    out_rgba[:, :, 3] = alpha_soft
+
     dilated = cv2.dilate((alpha > 100).astype(np.uint8) * 255, np.ones((15, 15), np.uint8), iterations=1)
     bg_clean = cv2.inpaint(bgr, dilated, 11, cv2.INPAINT_TELEA)
-    return rgba, bg_clean
+    return out_rgba, bg_clean
 
 
 def main():
