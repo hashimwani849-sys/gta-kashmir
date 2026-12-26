@@ -22,7 +22,7 @@ export class KashmirWorldEvents {
   private cricketScattered = false;
   private eventGroup = new THREE.Group();
   public markers: StreetEventMarker[] = [
-    { id: 'kandur_lc', label: 'Kandur Bakery (Lavasa & Girda)', x: 24, z: 242, kind: 'kandur' },
+    { id: 'kandur_lc', label: 'Kandur Bakery (Lavasa & Girda)', x: 38, z: 232, kind: 'kandur' },
     { id: 'samovar_dg', label: 'Samovar Noon Chai & Kahwa Stall', x: 905, z: -115, kind: 'samovar' },
     { id: 'cricket_alley', label: 'Gully Cricket Pitch', x: -135, z: 280, kind: 'cricket' },
     { id: 'wazwan_tent', label: 'Kashmiri Wazwan Shamiyana', x: -245, z: 730, kind: 'wazwan' },

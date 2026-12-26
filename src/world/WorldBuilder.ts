@@ -160,7 +160,7 @@ export class WorldBuilder {
 
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i), h = heights[i] ?? 0;
-      const inCity = Math.abs(x) < 1200 && Math.abs(z) < 1100;
+      const inCity = (Math.abs(x) < 1200 && Math.abs(z) < 1100) || (x >= 950 && x <= 1950 && z <= -80 && z >= -1350);
       const inWater = this.isWaterAt(x, z) && h < 6;
       const finalY = inWater ? -0.8 : inCity ? 0.02 : Math.max(0.02, h);
       pos.setY(i, finalY);

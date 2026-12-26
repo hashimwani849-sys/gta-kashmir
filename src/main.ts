@@ -270,7 +270,7 @@ async function boot() {
       skyDropActive = false;
       const boat = vehicles.vehicles.find(v => v.kind === 'shikara');
       if (boat) {
-        boat.pos.set(1120, 0.08, -320); boat.yaw = 0.7;
+        boat.pos.set(1480, 0.08, -720); boat.yaw = 0.7;
         player.activeVehicle = boat;
         if (player.activeRig) player.activeRig.group.visible = false;
         player.camYaw = boat.yaw + Math.PI;
