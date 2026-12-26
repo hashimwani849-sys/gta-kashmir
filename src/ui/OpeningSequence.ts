@@ -172,10 +172,15 @@ export class OpeningSequence {
     }
   }
 
+  public get isFinished(): boolean {
+    return this.stage === 'done';
+  }
+
   public jumpToSlidesForQA(slideIndex = 0) {
     this.stage = 'slides';
     this.activeSlideIdx = slideIndex;
     this.slideElapsed = 0;
+    cancelAnimationFrame(this.rafId);
     (this.root.querySelector('#op-badge') as HTMLElement).style.display = 'none';
     (this.root.querySelector('#op-legal') as HTMLElement).style.display = 'none';
     (this.root.querySelector('#op-slides') as HTMLElement).style.display = 'block';

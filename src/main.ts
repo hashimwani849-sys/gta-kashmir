@@ -61,7 +61,7 @@ async function boot() {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: save.quality !== 'mobile' && save.quality !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: save.quality !== 'mobile' && save.quality !== 'low', powerPreference: 'high-performance' });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -336,10 +336,14 @@ async function boot() {
     }
 
     if (hud.isTitleOpen) {
-      const a = elapsed * 0.14;
-      camera.position.set(Math.cos(a) * 110, 48, 260 + Math.sin(a) * 110);
-      camera.lookAt(0, 12, 260);
-      world.update(dt, elapsed, new THREE.Vector3(0, 0, 260));
+      if (opening.isFinished) {
+        const a = elapsed * 0.14;
+        camera.position.set(Math.cos(a) * 110, 48, 260 + Math.sin(a) * 110);
+        camera.lookAt(0, 12, 260);
+        world.update(dt, elapsed, new THREE.Vector3(0, 0, 260));
+      } else {
+        return; // Don't waste WebGL cycles behind opaque full-screen opening slides!
+      }
     } else if (skyDropActive) {
       // Exact GTA V 3-step downward satellite sky-drop over Srinagar
       skyDropTimer += rawDt;

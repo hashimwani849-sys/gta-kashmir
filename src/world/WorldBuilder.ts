@@ -175,7 +175,7 @@ export class WorldBuilder {
   }
 
   private buildTerrain() {
-    const segs = 128;
+    const segs = 96;
     const { halfWidth, halfDepth } = this.heightmap;
     const geo = new THREE.PlaneGeometry(halfWidth * 2, halfDepth * 2, segs, segs);
     geo.rotateX(-Math.PI / 2);
@@ -553,19 +553,22 @@ export class WorldBuilder {
   }
 
   private buildLandmarks() {
-    // Ghanta Ghar Clock Tower at Lal Chowk
+    // Ghanta Ghar Clock Tower at Lal Chowk (Sandstone base, wood eaves balcony, 4 glowing clock dials, green pagoda spire)
     const gh = this.map.pois.find(p => p.id === 'ghanta_ghar') || { x: 0, z: 260 };
     const tower = new THREE.Group();
     tower.position.set(gh.x, 0, gh.z);
-    const stone = new THREE.MeshStandardMaterial({ color: 0x8d7b68, roughness: 0.8 });
-    const cream = new THREE.MeshStandardMaterial({ color: 0xebe3d5, roughness: 0.65 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(8.6, 3.8, 8.6), stone);
-    base.position.y = 1.9;
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(5.4, 16.5, 5.4), cream);
-    shaft.position.y = 12;
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(4.8, 5.8, 4), new THREE.MeshStandardMaterial({ color: 0x1e6b4a, metalness: 0.5, roughness: 0.4 }));
+    const stone = new THREE.MeshStandardMaterial({ color: 0x7c6f64, roughness: 0.85 });
+    const cream = new THREE.MeshStandardMaterial({ color: 0xf1ece1, roughness: 0.65 });
+    const timber = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(7.4, 3.2, 7.4), stone);
+    base.position.y = 1.6;
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(5.0, 15.6, 5.0), cream);
+    shaft.position.y = 11.0;
+    const balcony = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.55, 6.4), timber);
+    balcony.position.y = 14.6;
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(4.5, 5.4, 4), new THREE.MeshStandardMaterial({ color: 0x1e6b4a, metalness: 0.45, roughness: 0.4 }));
     spire.rotation.y = Math.PI / 4;
-    spire.position.y = 23;
+    spire.position.y = 21.5;
 
     const clockTex = this.makeCanvasTex((ctx, w, h) => {
       ctx.fillStyle = '#faf5e8'; ctx.fillRect(0, 0, w, h);
@@ -575,15 +578,15 @@ export class WorldBuilder {
       ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.lineTo(w / 2, h * 0.22); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.lineTo(w * 0.72, h / 2); ctx.stroke();
     }, 256, 256, 1);
-    const clockMat = new THREE.MeshStandardMaterial({ map: clockTex, emissive: 0xfff3d1, emissiveIntensity: 0.55 });
+    const clockMat = new THREE.MeshStandardMaterial({ map: clockTex, emissive: 0xfff3d1, emissiveIntensity: 0.65 });
     for (let s = 0; s < 4; s++) {
       const f = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), clockMat);
-      f.position.y = 16.8;
+      f.position.y = 17.0;
       const a = (s * Math.PI) / 2;
-      f.position.x = Math.sin(a) * 2.75; f.position.z = Math.cos(a) * 2.75; f.rotation.y = a;
+      f.position.x = Math.sin(a) * 2.58; f.position.z = Math.cos(a) * 2.58; f.rotation.y = a;
       tower.add(f);
     }
-    tower.add(base, shaft, spire);
+    tower.add(base, shaft, balcony, spire);
     this.scene.add(tower);
 
     // Sculpted Timber Zero Bridge over Jhelum River
@@ -642,7 +645,7 @@ export class WorldBuilder {
     const trunkGeo = new THREE.CylinderGeometry(0.28, 0.52, 4.6, 7);
     const lowerCone = new THREE.ConeGeometry(3.2, 5.4, 7);
     const upperCone = new THREE.ConeGeometry(2.4, 4.2, 7);
-    const snowCapGeo = new THREE.ConeGeometry(2.35, 3.1, 7);
+    const snowCapGeo = new THREE.ConeGeometry(2.15, 2.8, 7);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.92 });
     const pineMat = new THREE.MeshStandardMaterial({ color: 0x183d2e, roughness: 0.85 });
     const snowMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 });
@@ -669,8 +672,8 @@ export class WorldBuilder {
       const ty = this.sampleTerrainHeight(tx, tz);
       d.position.set(tx, ty + 2.1, tz); d.rotation.set(0, 0, 0); d.scale.setScalar(1); d.updateMatrix(); trunks.setMatrixAt(i, d.matrix);
       d.position.set(tx, ty + 4.4, tz); d.rotation.set(0, i * 0.5, 0); d.updateMatrix(); pinesLo.setMatrixAt(i, d.matrix);
-      d.position.set(tx, ty + 6.9, tz); d.updateMatrix(); pinesHi.setMatrixAt(i, d.matrix);
-      d.position.set(tx, ty + 7.65, tz); d.updateMatrix(); caps.setMatrixAt(i, d.matrix);
+      d.position.set(tx, ty + 6.7, tz); d.updateMatrix(); pinesHi.setMatrixAt(i, d.matrix);
+      d.position.set(tx, ty + 7.45, tz); d.updateMatrix(); caps.setMatrixAt(i, d.matrix);
     }
     this.scene.add(trunks, pinesLo, pinesHi, caps);
 

@@ -17,11 +17,11 @@ async function testViewport(browser, name, viewport, isMobile) {
   page.on('pageerror', e => errors.push(e.message));
   page.on('response', r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
 
+  const cdp = await ctx.newCDPSession(page);
   const shot = async (fname) => {
-    await page.evaluate(() => window.__GTA_QA__?.setRenderPaused(true));
-    await wait(60);
-    await page.screenshot({ path: path.join(OUT, fname), animations: 'disabled', timeout: 45000 });
-    await page.evaluate(() => window.__GTA_QA__?.setRenderPaused(false));
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(OUT, fname), Buffer.from(data, 'base64'));
   };
 
   await page.goto('http://127.0.0.1:4179/', { waitUntil: 'domcontentloaded', timeout: 45000 });

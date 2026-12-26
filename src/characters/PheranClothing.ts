@@ -113,33 +113,28 @@ export function attachKashmiriPheran(targetRoot: THREE.Object3D, style: PheranSt
 
   const pheranGroup = new THREE.Group();
 
-  // Full-wrap tailored Kashmiri Pheran tunic over torso + lower skirt with front side-slit (covers robot chest/back cleanly!)
-  const upperTunic = new THREE.CylinderGeometry(0.165, 0.205, 0.56, 16);
-  upperTunic.scale(1.06, 1, 0.78);
-  upperTunic.translate(0, 1.14, 0);
-  const collarTrim = new THREE.CylinderGeometry(0.125, 0.145, 0.08, 14);
+  // Tailored full-wrap Kashmiri Pheran tunic + collar trim (clean silhouette over animated skeleton!)
+  const upperTunic = new THREE.CylinderGeometry(0.165, 0.215, 0.66, 16);
+  upperTunic.scale(1.04, 1, 0.78);
+  upperTunic.translate(0, 1.09, 0);
+  const collarTrim = new THREE.CylinderGeometry(0.12, 0.145, 0.09, 14);
   collarTrim.translate(0, 1.43, 0);
   const upperMerged = mergeGeometries([upperTunic.toNonIndexed(), collarTrim.toNonIndexed()], false);
   if (upperMerged) pheranGroup.add(new THREE.Mesh(upperMerged, woolMat));
 
-  // Knee-length Pheran coat skirt with subtle front walking slit so legs animate cleanly
-  const hemGeo = new THREE.CylinderGeometry(0.205, 0.238, 0.44, 16, 1, true, Math.PI * 0.14, Math.PI * 1.72);
+  // Knee-length Pheran coat skirt (smooth tailored hem sway, zero leg clipping)
+  const hemGeo = new THREE.CylinderGeometry(0.212, 0.246, 0.36, 16, 1, true);
   const hemMesh = new THREE.Mesh(hemGeo, woolMat);
-  hemMesh.position.set(0, 0.68, -0.01);
+  hemMesh.position.set(0, 0.62, 0);
   hemMesh.scale.set(1.04, 1, 0.8);
   pheranGroup.add(hemMesh);
 
-  // Tailored draped Kashmiri shawl (flat shoulder wrap — zero torus life-preserver!)
+  // Sleek wrapped Kashmiri neck scarf (no protruding straps!)
   if (style.hasShawl) {
     const shawlMat = new THREE.MeshStandardMaterial({ color: 0x4a2c1d, roughness: 0.88 });
-    const wrapL = new THREE.BoxGeometry(0.09, 0.42, 0.16);
-    wrapL.rotateZ(0.18); wrapL.translate(-0.15, 1.24, 0.02);
-    const wrapR = new THREE.BoxGeometry(0.09, 0.42, 0.16);
-    wrapR.rotateZ(-0.18); wrapR.translate(0.15, 1.24, 0.02);
-    const neckDrape = new THREE.CylinderGeometry(0.125, 0.145, 0.09, 12, 1, true, Math.PI * 0.25, Math.PI * 1.5);
-    neckDrape.translate(0, 1.41, -0.01);
-    const sm = mergeGeometries([wrapL.toNonIndexed(), wrapR.toNonIndexed(), neckDrape.toNonIndexed()], false);
-    if (sm) pheranGroup.add(new THREE.Mesh(sm, shawlMat));
+    const neckDrape = new THREE.CylinderGeometry(0.128, 0.155, 0.11, 14);
+    neckDrape.translate(0, 1.42, 0);
+    pheranGroup.add(new THREE.Mesh(neckDrape, shawlMat));
   }
 
   // Karakuli fur cap, knit beanie + ski goggles, aviators, or female headscarf (proportionally scaled to 0.105 head)

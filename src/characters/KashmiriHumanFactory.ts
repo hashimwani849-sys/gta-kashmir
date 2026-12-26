@@ -196,9 +196,9 @@ export class KashmiriHumanFactory {
 
     // Full dark hair wrapping crown + back of skull (zero bald patches from behind!)
     if (!id.isFemale) {
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.112, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.68), hairMat);
-      hair.position.set(0, 0.012, -0.014);
-      hair.rotation.x = -0.38;
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.114, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.64), hairMat);
+      hair.position.set(0, 0.012, -0.012);
+      hair.rotation.x = -0.14;
       headGroup.add(hair);
       if (id.hasBeard) {
         const beard = new THREE.Mesh(new THREE.SphereGeometry(0.076, 12, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.5), hairMat);
