@@ -97,12 +97,16 @@ async function boot() {
   );
   player.grapplerUnlocked = save.grapplerUnlocked;
 
+  const gl = renderer.getContext();
+  const isSwiftShader = /SwiftShader|llvmpipe/i.test(String(gl?.getParameter(gl.RENDERER) || ''));
   const applyQuality = (q: GraphicsQuality) => {
     save.quality = q;
-    const dpr = q === 'ultra' ? 2 : q === 'high' ? 1.5 : q === 'medium' ? 1.15 : 1;
+    const dpr = isSwiftShader ? 1 : q === 'ultra' ? 2 : q === 'high' ? 1.5 : q === 'medium' ? 1.15 : 1;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, dpr));
-    renderer.shadowMap.enabled = q !== 'mobile' && q !== 'low';
-    bloomPass.enabled = q === 'high' || q === 'ultra';
+    renderer.shadowMap.enabled = !isSwiftShader && q !== 'mobile' && q !== 'low';
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    bloomPass.enabled = !isSwiftShader && (q === 'high' || q === 'ultra');
   };
   applyQuality(save.quality);
 
@@ -289,7 +293,7 @@ async function boot() {
       hud.update(dt);
     }
 
-    if (save.quality === 'high' || save.quality === 'ultra') composer.render();
+    if (!isSwiftShader && (save.quality === 'high' || save.quality === 'ultra')) composer.render();
     else renderer.render(scene, camera);
 
     const hasNaN = Number.isNaN(player.pos.x) || Number.isNaN(player.pos.y) || Number.isNaN(player.pos.z);

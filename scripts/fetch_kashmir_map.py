@@ -22,6 +22,7 @@ BBOX_PRESETS = {
 
 OVERPASS_MIRRORS = [
     "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
 ]
 
@@ -121,7 +122,12 @@ out body;"""
         for url in OVERPASS_MIRRORS:
             try:
                 print(f"[Map] Querying {url} ({s},{w},{n},{e})...")
-                r = requests.post(url, data={"data": q}, timeout=45)
+                r = requests.post(
+                    url,
+                    data={"data": q},
+                    headers={"User-Agent": "GTA-Kashmir-Builder/2.0 (github.com/hashimwani849-sys/gta-kashmir)"},
+                    timeout=45,
+                )
                 if r.status_code == 200:
                     data = r.json()
                     if data.get("elements"):
