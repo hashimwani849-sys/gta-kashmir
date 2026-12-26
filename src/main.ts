@@ -341,8 +341,6 @@ async function boot() {
         camera.position.set(Math.cos(a) * 110, 48, 260 + Math.sin(a) * 110);
         camera.lookAt(0, 12, 260);
         world.update(dt, elapsed, new THREE.Vector3(0, 0, 260));
-      } else {
-        return; // Don't waste WebGL cycles behind opaque full-screen opening slides!
       }
     } else if (skyDropActive) {
       // Exact GTA V 3-step downward satellite sky-drop over Srinagar
@@ -429,8 +427,10 @@ async function boot() {
       hud.update(dt);
     }
 
-    if (!isSwiftShader && (save.quality === 'high' || save.quality === 'ultra')) composer.render();
-    else renderer.render(scene, camera);
+    if (!hud.isTitleOpen || opening.isFinished) {
+      if (!isSwiftShader && (save.quality === 'high' || save.quality === 'ultra')) composer.render();
+      else renderer.render(scene, camera);
+    }
 
     const hasNaN = Number.isNaN(player.pos.x) || Number.isNaN(player.pos.y) || Number.isNaN(player.pos.z);
     (window as unknown as Record<string, unknown>).__GTA_DEBUG__ = {
