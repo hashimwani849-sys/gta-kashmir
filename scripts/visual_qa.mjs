@@ -43,9 +43,18 @@ async function testViewport(browser, name, viewport, isMobile) {
   await wait(600);
   await shot(`${name}_ambassador.png`);
 
+  await page.evaluate(() => window.__GTA_QA__?.spawnSmartBusAndSplendor());
+  await wait(550);
+  await shot(`${name}_splendor_bus.png`);
+
   await page.evaluate(() => window.__GTA_QA__?.spawnSnowmobileRidge());
   await wait(600);
   await shot(`${name}_gulmarg_snowmobile.png`);
+
+  await page.evaluate(() => window.__GTA_QA__?.openWeaponWheel());
+  await wait(350);
+  await shot(`${name}_item_wheel.png`);
+  await page.evaluate(() => window.__GTA_QA__?.closeWeaponWheel());
 
   await page.evaluate(() => window.__GTA_QA__?.openPhone());
   await wait(450);
@@ -58,10 +67,10 @@ async function testViewport(browser, name, viewport, isMobile) {
 
   await page.evaluate(() => {
     window.__GTA_QA__?.dropIntoLalChowk();
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyH' }));
+    window.__GTA_QA__?.triggerWantedChase();
   });
-  await wait(450);
-  await shot(`${name}_lal_chowk_radio_vfx.png`);
+  await wait(550);
+  await shot(`${name}_wanted_reporter.png`);
 
   await page.evaluate(() => window.__GTA_QA__?.openWeaponWheel());
   await wait(400);

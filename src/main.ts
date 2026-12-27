@@ -19,6 +19,7 @@ import { CinematicCamera } from './ui/CinematicCamera';
 import { OpeningSequence } from './ui/OpeningSequence';
 import { ParticleEffects } from './vfx/ParticleEffects';
 import { PickupsAndProperties } from './world/PickupsAndProperties';
+import { SrinagarLandmarks } from './world/SrinagarLandmarks';
 
 const SAVE_KEY = 'gta_kashmir_complete_save_v1';
 
@@ -32,7 +33,7 @@ function loadSave(): SaveState {
     cash: 5000, protagonist: 'ayaan', missionIndex: 0, completedMissions: [],
     endingChosen: null, grapplerUnlocked: false, propertiesOwned: [], stuntsLanded: 0,
     maxStarsSurvived: 0, totalPlaySec: 0, quality: isMobile ? 'mobile' : 'medium',
-    weather: 'clear', timeOfDay: 15.2, touchControls: isMobile, englishSlangMeanings: true,
+    weather: 'clear', season: 'autumn', timeOfDay: 15.2, touchControls: isMobile, englishSlangMeanings: true,
     customPlate: 'JK-01 T 4921', sumoColor: 0xf8fafc, sumoNeon: false, stocks: { CHINAR: 0, JHELUM_TECH: 0 },
   };
 }
@@ -71,13 +72,15 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.3, 4200);
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
   composer.addPass(new RenderPass(scene, camera));
-  const bloomPass = new EffectPass(camera, new BloomEffect({ luminanceThreshold: 0.84, mipmapBlur: true, intensity: 0.52 }));
+  const bloomPass = new EffectPass(camera, new BloomEffect({ luminanceThreshold: 0.96, mipmapBlur: true, intensity: 0.24 }));
   composer.addPass(bloomPass);
 
   const audio = new AudioEngine();
   const world = new WorldBuilder(scene, renderer, mapData, hmData);
   await world.buildAll();
   world.setTimeAndWeather(save.timeOfDay, save.weather);
+  world.setSeason(save.season || 'autumn');
+  const landmarks = new SrinagarLandmarks(scene, world);
   opening.setProgress(54, 'Sculpting Kashmiri Faces & Pherans...');
 
   const humans = new KashmiriHumanFactory();
@@ -130,7 +133,7 @@ async function boot() {
     save.stuntsLanded++;
     persist();
     traffic.recordStuntNear(player.pos.x, player.pos.z);
-    hud.showSlangToast(`★ UNIQUE STUNT BONUS +₹${amt.toLocaleString()}!`);
+    hud.showSlangToast(`UNIQUE STUNT BONUS +₹${amt.toLocaleString()}`);
   };
 
   const gl = renderer.getContext();
@@ -148,6 +151,10 @@ async function boot() {
 
   const executeCheat = (code: string): string => {
     if (code === 'AMBASSADOR') { vehicles.spawnVehicle('ambassador', 'Black Ambassador', player.pos.x + 4, player.pos.z + 4, 0, 0x111827); return 'CHEAT: Black Hindustan Ambassador Spawned!'; }
+    if (code === 'SPLENDOR') { vehicles.spawnVehicle('splendor', 'Hero Splendor Kashmir', player.pos.x + 3, player.pos.z + 3, 0, 0x1f2937); return 'CHEAT: Hero Splendor Spawned!'; }
+    if (code === 'EAUTO') { vehicles.spawnVehicle('eauto', 'Srinagar E-Auto', player.pos.x + 4, player.pos.z + 4, 0, 0x15803d); return 'CHEAT: Srinagar E-Auto Spawned!'; }
+    if (code === 'SMARTBUS') { vehicles.spawnVehicle('smartbus', 'Srinagar Smart Bus', player.pos.x + 6, player.pos.z + 6, 0, 0x0f766e); return 'CHEAT: Srinagar Smart City Bus Spawned!'; }
+    if (code === 'TONGA') { vehicles.spawnVehicle('tonga', 'Kashmiri Tonga Cart', player.pos.x + 5, player.pos.z + 5, 0, 0x991b1b); return 'CHEAT: Kashmiri Heritage Tonga Spawned!'; }
     if (code === 'SNOWMOBILE') { vehicles.spawnVehicle('snowmobile', 'Camo Snowmobile', player.pos.x + 4, player.pos.z + 4, 0, 0x3f4a3c); return 'CHEAT: Gulmarg Snowmobile Spawned!'; }
     if (code === 'AUTO') { vehicles.spawnVehicle('auto', 'Kashmir Auto-Rickshaw', player.pos.x + 4, player.pos.z + 4, 0, 0xfacc15); return 'CHEAT: Yellow/Black Auto-Rickshaw Spawned!'; }
     if (code === 'SUMO') { const v = vehicles.spawnVehicle('sumo', 'Custom Tata Sumo', player.pos.x + 4, player.pos.z + 4, 0, 0xfacc15); v.passengers = 12; return 'CHEAT: Overloaded Tata Sumo Spawned!'; }
@@ -321,6 +328,20 @@ async function boot() {
         player.update(0.016, performance.now() / 1000, camera, false);
       }
     },
+    spawnSmartBusAndSplendor() {
+      skyDropActive = false;
+      const gh = mapData.pois.find(p => p.id === 'ghanta_ghar') || { x: 0, z: 260 };
+      const spl = vehicles.vehicles.find(v => v.kind === 'splendor');
+      const bus = vehicles.vehicles.find(v => v.kind === 'smartbus');
+      if (bus) { bus.pos.set(gh.x + 12, 0.2, gh.z + 10); bus.yaw = 0.8; }
+      if (spl) {
+        spl.pos.set(gh.x + 5, 0.2, gh.z + 14); spl.yaw = 0.45;
+        player.activeVehicle = spl;
+        if (player.activeRig) player.activeRig.group.visible = false;
+        player.camYaw = spl.yaw + Math.PI;
+        player.update(0.016, performance.now() / 1000, camera, false);
+      }
+    },
     spawnSnowmobileRidge() {
       skyDropActive = false;
       const sm = vehicles.vehicles.find(v => v.kind === 'snowmobile');
@@ -448,11 +469,12 @@ async function boot() {
       vehicles.updateIdleVehicles(elapsed, player.activeVehicle?.id ?? null, player.pos);
       traffic.update(dt, elapsed, player.pos, winterMode, save.weather === 'rain', player.activeVehicle?.speed ?? 0, m => hud.showSlangToast(m));
       world.update(dt, elapsed, player.pos);
+      landmarks.update(elapsed, save.season || 'autumn');
       events.update(
         dt, elapsed, player.pos, player.activeVehicle !== null, winterMode, save.englishSlangMeanings,
         (hp, st) => { player.hp = Math.min(100, player.hp + hp); player.stamina = Math.min(100, player.stamina + st); },
         m => hud.showSlangToast(m),
-        m => hud.showSlangToast(`👵 Relative: ${m}`)
+        m => hud.showSlangToast(`Relative: ${m}`)
       );
       wanted.update(
         dt, elapsed, player, save.englishSlangMeanings,

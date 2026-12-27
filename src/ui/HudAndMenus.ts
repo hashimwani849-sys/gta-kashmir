@@ -1,4 +1,4 @@
-import type { EndingId, GraphicsQuality, KashmirMapData, ProtagonistId, SaveState, WeaponId, WeatherMode } from '../types/game';
+import type { EndingId, GraphicsQuality, KashmirItemId, KashmirMapData, SaveState, SeasonMode, WeaponId, WeatherMode } from '../types/game';
 import { PROTAGONISTS, WEAPONS, type PlayerController } from '../player/PlayerController';
 import type { WantedSystem } from '../police/WantedSystem';
 import { CAMPAIGN_MISSIONS, type CampaignManager } from '../missions/CampaignManager';
@@ -8,7 +8,6 @@ import type { AudioEngine } from '../audio/AudioEngine';
 import type { KashmirMemesEngine } from '../kashmir/KashmiriMemes';
 import type { KashmirWorldEvents } from '../kashmir/KashmirWorldEvents';
 import type { PickupsAndProperties } from '../world/PickupsAndProperties';
-import { LOADING_MEME_TIPS } from '../kashmir/KashmiriMemes';
 
 export class HudAndMenus {
   public isPaused = false;
@@ -23,6 +22,7 @@ export class HudAndMenus {
 
   private minimap!: HTMLCanvasElement;
   private fullmap!: HTMLCanvasElement;
+  private locHeader!: HTMLElement;
   private hpBar!: HTMLElement;
   private armorBar!: HTMLElement;
   private specBar!: HTMLElement;
@@ -71,12 +71,24 @@ export class HudAndMenus {
   }
 
   private renderShell() {
-    const tip = LOADING_MEME_TIPS[Math.floor(Math.random() * LOADING_MEME_TIPS.length)];
     this.root.innerHTML = `
       <div class="crosshair"></div>
       <div class="lock-reticle" id="lock-reticle" style="display:none"></div>
       <div class="letterbox-bar letterbox-top" id="lb-top" style="display:none"></div>
       <div class="letterbox-bar letterbox-bottom" id="lb-bot" style="display:none"></div>
+
+      <div class="hud-top-left">
+        <div class="loc-header" id="loc-header">Lal Chowk <span>• 15:10 • Autumn</span></div>
+        <div class="top-icon-bar">
+          <button class="ico-btn" id="ic-map" title="Map & Menu"><svg viewBox="0 0 24 24"><polygon points="1 6 8 2 16 6 23 2 23 18 16 22 8 18 1 22"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg></button>
+          <button class="ico-btn" id="ic-day" title="Day / Night"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></button>
+          <button class="ico-btn" id="ic-season" title="Season"><svg viewBox="0 0 24 24"><path d="M12 2L9 9l-7 2 5 5-1 7 6-3 6 3-1-7 5-5-7-2z"/></svg></button>
+          <button class="ico-btn" id="ic-veh" title="Cycle Kashmir Vehicle"><svg viewBox="0 0 24 24"><path d="M5 17h14v-5l-2-5H7L5 12z"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg></button>
+          <button class="ico-btn" id="ic-cam" title="Camera Mode"><svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
+          <button class="ico-btn" id="ic-fs" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg></button>
+        </div>
+      </div>
+
       <div class="mission-banner" id="mission-banner" style="display:none"></div>
       <div class="radio-toast" id="radio-toast" style="display:none"></div>
       <div class="action-prompt" id="action-prompt" style="display:none"></div>
@@ -161,6 +173,7 @@ export class HudAndMenus {
 
     this.minimap = this.root.querySelector('#minimap-canvas')!;
     this.fullmap = this.root.querySelector('#fullmap-canvas')!;
+    this.locHeader = this.root.querySelector('#loc-header')!;
     this.hpBar = this.root.querySelector('#bar-hp')!;
     this.armorBar = this.root.querySelector('#bar-armor')!;
     this.specBar = this.root.querySelector('#bar-spec')!;
@@ -197,6 +210,35 @@ export class HudAndMenus {
   }
 
   private bindEvents() {
+    this.root.querySelector('#ic-map')!.addEventListener('click', () => this.setPaused(!this.isPaused));
+    this.root.querySelector('#ic-day')!.addEventListener('click', () => {
+      this.save.timeOfDay = this.save.timeOfDay > 19 || this.save.timeOfDay < 6 ? 15.2 : 21.5;
+      this.world.setTimeAndWeather(this.save.timeOfDay, this.save.weather);
+      this.onSave();
+    });
+    this.root.querySelector('#ic-season')!.addEventListener('click', () => {
+      const order: SeasonMode[] = ['spring', 'summer', 'autumn', 'winter'];
+      const cur = (this.save.season || 'autumn') as SeasonMode;
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      this.save.season = next;
+      this.world.setSeason(next);
+      this.showSlangToast(`Season: ${next.toUpperCase()}`);
+      this.onSave();
+    });
+    this.root.querySelector('#ic-veh')!.addEventListener('click', () => {
+      const codes = ['AMBASSADOR', 'SUMO', 'SPLENDOR', 'EAUTO', 'SMARTBUS', 'TONGA', 'SNOWMOBILE'];
+      const pick = codes[Math.floor(Math.random() * codes.length)];
+      this.showSlangToast(this.onCheat(pick));
+    });
+    this.root.querySelector('#ic-cam')!.addEventListener('click', () => {
+      this.player.camMode = ((this.player.camMode + 1) % 3) as 0 | 1 | 2;
+      const labels = ['Third-Person Cam', 'First-Person Cam', 'Cinematic Film Cam'];
+      this.showSlangToast(labels[this.player.camMode]);
+    });
+    this.root.querySelector('#ic-fs')!.addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    });
     this.root.querySelector('#btn-resume')!.addEventListener('click', () => this.setPaused(false));
     this.root.querySelectorAll('[data-qual]').forEach(b => b.addEventListener('click', () => {
       const q = b.getAttribute('data-qual') as GraphicsQuality;
@@ -311,21 +353,21 @@ export class HudAndMenus {
   private renderPhone() {
     this.phoneShell.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <strong style="color:#f59e0b">📱 KASHPHONE OS</strong>
+        <strong style="color:#e5a93c;letter-spacing:0.8px">KASHPHONE</strong>
         <button class="btn-ghost" id="ph-close" style="padding:3px 8px;font-size:11px">X</button>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px">
-        <button class="btn-ghost" id="ph-pdd" style="padding:5px 8px;font-size:11px">⚡ PDD Blackout</button>
-        <button class="btn-ghost" id="ph-sumo" style="padding:5px 8px;font-size:11px">🚐 Call Sumo</button>
-        <button class="btn-ghost" id="ph-snap" style="padding:5px 8px;font-size:11px">📸 Snapmatic</button>
+        <button class="btn-ghost" id="ph-pdd" style="padding:5px 8px;font-size:11px">PDD Curtailment</button>
+        <button class="btn-ghost" id="ph-sumo" style="padding:5px 8px;font-size:11px">Request Sumo</button>
+        <button class="btn-ghost" id="ph-snap" style="padding:5px 8px;font-size:11px">Snapmatic</button>
       </div>
       <div style="display:flex;gap:4px;margin-bottom:10px">
-        <input id="ph-cheat-inp" placeholder="Cheat: SUMO, CHOPPER..." style="flex:1;padding:6px;border-radius:4px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:12px"/>
+        <input id="ph-cheat-inp" placeholder="Cheat: SUMO, SPLENDOR, TONGA..." style="flex:1;padding:6px;border-radius:4px;border:1px solid #334155;background:#101419;color:#fff;font-size:12px"/>
         <button class="btn-gta" id="ph-cheat-go" style="padding:5px 10px;font-size:11px">DIAL</button>
       </div>
-      <div style="font-size:11px;font-weight:800;color:#38bdf8;margin-bottom:6px">KASHGRAM MEMEFEED</div>
+      <div style="font-size:11px;font-weight:800;color:#e5a93c;margin-bottom:6px">KASHGRAM MEMEFEED</div>
       ${this.memes.feed.slice(0, 5).map(m => `
-        <div class="meme-card" style="border-left-color:${m.accent}">
+        <div class="meme-card" style="border-left-color:#e5a93c">
           <div style="font-weight:800;color:#fde68a">${m.title} <span style="color:#94a3b8">${m.tag}</span></div>
           <div style="color:#cbd5e1;margin-top:3px">${m.caption}</div>
         </div>
@@ -338,7 +380,7 @@ export class HudAndMenus {
       this.showSlangToast(msg);
     });
     this.phoneShell.querySelector('#ph-snap')!.addEventListener('click', () => {
-      this.memes.pushDynamicMeme('SNAPMATIC SRINAGAR', `Captured at ${this.world.nearestStreetName(this.player.pos.x, this.player.pos.z)}!`, '#Snapmatic', '#a855f7');
+      this.memes.pushDynamicMeme('SNAPMATIC SRINAGAR', `Captured at ${this.world.nearestStreetName(this.player.pos.x, this.player.pos.z)}!`, '#Snapmatic', '#e5a93c');
       this.renderPhone();
     });
     this.phoneShell.querySelector('#ph-cheat-go')!.addEventListener('click', () => {
@@ -369,30 +411,50 @@ export class HudAndMenus {
         </button>`;
       }).join('');
 
+      const items: { id: KashmirItemId; label: string }[] = [
+        { id: 'kangri', label: 'Kangri' },
+        { id: 'noonchai', label: 'Noon Chai' },
+        { id: 'umbrella', label: 'Umbrella' },
+        { id: 'torch', label: 'Torch' },
+      ];
+
       this.wheelOverlay.innerHTML = `<div class="wheel-panel">
-        <div class="wheel-title">WEAPON &amp; KASHMIR RADIO WHEEL • SLOW-MO 0.25x</div>
+        <div class="wheel-title">WEAPONS &amp; KASHMIRI ITEMS</div>
         <div class="wheel-ring">
           ${slots}
           <div class="wheel-hub">
-            <div style="font-weight:900;color:#fde68a;font-size:13px">${cur.name}</div>
-            <div style="font-size:10px;color:#94a3b8;margin-bottom:4px">${cur.magSize > 0 ? `${this.player.ammo[this.player.weapon]}/${this.player.reserveAmmo[this.player.weapon]}` : 'MELEE / GADGET'}</div>
+            <div style="font-weight:800;color:#f4f1ea;font-size:13px">${cur.name}</div>
+            <div style="font-size:10px;color:#cbd5e1;margin-bottom:4px">${cur.magSize > 0 ? `${this.player.ammo[this.player.weapon]}/${this.player.reserveAmmo[this.player.weapon]}` : 'MELEE / GADGET'}</div>
             <div class="wheel-stat"><span>DMG</span><div><i style="width:${dmgPct}%"></i></div></div>
             <div class="wheel-stat"><span>RPM</span><div><i style="width:${ratePct}%"></i></div></div>
             <div class="wheel-stat"><span>RNG</span><div><i style="width:${rangePct}%"></i></div></div>
           </div>
         </div>
+        <div class="wheel-items-bar">
+          ${items.map(it => `<button class="btn-ghost ${this.player.activeItem === it.id ? 'active' : ''}" data-item="${it.id}">${it.label}</button>`).join('')}
+        </div>
         <div class="wheel-radio-bar">
-          <button class="btn-gta" id="wheel-radio-btn">♪ ${this.audio.getRadioLabel()}</button>
-          <button class="btn-ghost" id="wheel-close-btn">RESUME [TAB]</button>
+          <button class="btn-gta" id="wheel-radio-btn">${this.audio.getRadioLabel()}</button>
+          <button class="btn-ghost" id="wheel-phone-btn">Phone</button>
+          <button class="btn-ghost" id="wheel-close-btn">Resume [Tab]</button>
         </div>
       </div>`;
       this.wheelOverlay.querySelectorAll('[data-weap]').forEach(b => b.addEventListener('click', () => {
         this.player.weapon = b.getAttribute('data-weap') as WeaponId;
         this.toggleWeaponWheel(false);
       }));
+      this.wheelOverlay.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => {
+        const msg = this.player.useKashmirItem(b.getAttribute('data-item') as KashmirItemId);
+        this.showSlangToast(msg);
+        this.toggleWeaponWheel(false);
+      }));
+      this.wheelOverlay.querySelector('#wheel-phone-btn')!.addEventListener('click', () => {
+        this.toggleWeaponWheel(false);
+        this.togglePhone();
+      });
       this.wheelOverlay.querySelector('#wheel-radio-btn')!.addEventListener('click', (e) => {
         const lbl = this.audio.cycleRadio(true);
-        (e.target as HTMLElement).textContent = `♪ ${lbl}`;
+        (e.target as HTMLElement).textContent = lbl;
         this.showRadioToast(lbl);
       });
       this.wheelOverlay.querySelector('#wheel-close-btn')!.addEventListener('click', () => this.toggleWeaponWheel(false));
@@ -493,7 +555,13 @@ export class HudAndMenus {
     const kmh = this.player.activeVehicle ? Math.round(Math.abs(this.player.activeVehicle.speed) * 3.6) : 0;
     const overloadTxt = this.player.activeVehicle?.kind === 'sumo' ? ` • ${this.player.activeVehicle.passengers}/12 PAX` : '';
     this.speedEl.innerHTML = `${kmh} <span>KM/H${overloadTxt}</span>`;
-    this.streetEl.textContent = `${this.world.nearestStreetName(this.player.pos.x, this.player.pos.z)}${this.events.pddCutActive ? ' ⚡PDD CUT' : ''}`;
+    const street = this.world.nearestStreetName(this.player.pos.x, this.player.pos.z);
+    const hr = Math.floor(this.save.timeOfDay) % 24;
+    const min = Math.floor((this.save.timeOfDay % 1) * 60);
+    const hhmm = `${String(hr).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+    const seasonLbl = (this.save.season || 'autumn').replace(/^\w/, c => c.toUpperCase());
+    this.locHeader.innerHTML = `${street} <span>• ${hhmm} • ${seasonLbl}</span>`;
+    this.streetEl.textContent = `${street}${this.events.pddCutActive ? ' | PDD CURTAILMENT' : ''}`;
 
     const starImgs = this.starsRow.querySelectorAll('img');
     starImgs.forEach((img, i) => {
@@ -575,7 +643,7 @@ export class HudAndMenus {
     // Property ownership markers
     for (const prop of this.properties.properties) {
       const [px, py] = toMini(prop.x, prop.z);
-      ctx.fillStyle = prop.owned ? '#22c55e' : '#22d3ee';
+      ctx.fillStyle = prop.owned ? '#4d9c68' : '#e5a93c';
       ctx.fillRect(px - 3, py - 3, 6, 6);
     }
     // Active J&K Police Flashing Red/Blue Vision Cones, Boats & Chopper Sweeps

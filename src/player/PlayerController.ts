@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ProtagonistDef, ProtagonistId, WeaponId, WeaponSpec } from '../types/game';
+import type { KashmirItemId, ProtagonistDef, ProtagonistId, WeaponId, WeaponSpec } from '../types/game';
 import type { WorldBuilder } from '../world/WorldBuilder';
 import type { Vehicle, VehicleManager } from '../vehicles/VehicleManager';
 import type { AudioEngine } from '../audio/AudioEngine';
@@ -59,6 +59,9 @@ export class PlayerController {
   public swimming = false;
   public parachuting = false;
   public activeVehicle: Vehicle | null = null;
+  public activeItem: KashmirItemId = 'kangri';
+  public torchOn = false;
+  public umbrellaOn = false;
   public weapon: WeaponId = 'pistol';
   public ammo: Record<WeaponId, number> = { fists: 0, pistol: 12, smg: 30, rifle: 30, shotgun: 8, sniper: 5, sticky: 5, grappler: 99 };
   public reserveAmmo: Record<WeaponId, number> = { fists: 0, pistol: 96, smg: 180, rifle: 150, shotgun: 40, sniper: 25, sticky: 10, grappler: 99 };
@@ -83,6 +86,8 @@ export class PlayerController {
   private fireCooldown = 0;
   private tracerGroup = new THREE.Group();
   private parachuteMesh: THREE.Mesh;
+  private umbrellaMesh: THREE.Mesh;
+  private torchLight: THREE.SpotLight;
 
   constructor(
     private scene: THREE.Scene,
@@ -99,8 +104,34 @@ export class PlayerController {
       new THREE.MeshStandardMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, roughness: 0.7 })
     );
     this.parachuteMesh.visible = false;
-    this.scene.add(this.parachuteMesh);
+    this.umbrellaMesh = new THREE.Mesh(
+      new THREE.ConeGeometry(0.95, 0.42, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75, side: THREE.DoubleSide })
+    );
+    this.umbrellaMesh.visible = false;
+    this.torchLight = new THREE.SpotLight(0xfff4d4, 0, 38, Math.PI * 0.2, 0.45);
+    this.scene.add(this.parachuteMesh, this.umbrellaMesh, this.torchLight, this.torchLight.target);
     this.spawnProtagonists();
+  }
+
+  public useKashmirItem(id: KashmirItemId): string {
+    this.activeItem = id;
+    if (id === 'noonchai') {
+      this.hp = Math.min(100, this.hp + 35);
+      this.armor = Math.min(100, this.armor + 25);
+      return 'Steaming Samovar Noon Chai: +35 HP, +25 Armor';
+    }
+    if (id === 'kangri') {
+      this.stamina = 100;
+      this.armor = Math.min(100, this.armor + 15);
+      return 'Kangri Warmth: Full Stamina & +15 Armor';
+    }
+    if (id === 'umbrella') {
+      this.umbrellaOn = !this.umbrellaOn;
+      return `Umbrella ${this.umbrellaOn ? 'Opened' : 'Folded'}`;
+    }
+    this.torchOn = !this.torchOn;
+    return `Torch ${this.torchOn ? 'ON' : 'OFF'}`;
   }
 
   private spawnProtagonists() {
@@ -338,17 +369,29 @@ export class PlayerController {
       r.updateVisuals(dt, elapsed, false, winterMode);
     }
 
+    this.umbrellaMesh.visible = this.umbrellaOn && !this.activeVehicle;
+    if (this.umbrellaMesh.visible) this.umbrellaMesh.position.set(this.pos.x, this.pos.y + 2.15, this.pos.z);
+
+    this.torchLight.intensity = this.torchOn ? 4.2 : 0;
+    if (this.torchOn) {
+      this.torchLight.position.set(this.pos.x, this.pos.y + 1.5, this.pos.z);
+      this.torchLight.target.position.set(this.pos.x + Math.sin(this.yaw) * 14, this.pos.y + 0.6, this.pos.z + Math.cos(this.yaw) * 14);
+    }
+
     if (this.mouseDown && this.fireCooldown <= 0) {
       this.fireWeapon(camera);
     }
 
-    const camDist = this.aiming ? 2.6 : this.camMode === 1 ? 7.6 : 4.8;
-    const shoulder = this.aiming ? 0.72 : 0.44;
-    const targetCam = new THREE.Vector3(
-      this.pos.x + Math.sin(this.camYaw) * camDist + Math.cos(this.camYaw) * shoulder,
-      Math.max(groundY + 0.85, this.pos.y + (this.crouching ? 1.4 : 1.85) + Math.sin(this.camPitch) * camDist * 0.72),
-      this.pos.z + Math.cos(this.camYaw) * camDist - Math.sin(this.camYaw) * shoulder
-    );
+    const camDist = this.aiming ? 2.6 : this.camMode === 1 ? 0.35 : this.camMode === 2 ? 8.4 : 4.8;
+    const shoulder = this.aiming ? 0.72 : this.camMode === 1 ? 0 : this.camMode === 2 ? 1.8 : 0.44;
+    const filmHeight = this.camMode === 2 ? 2.65 : this.camMode === 1 ? 1.62 : (this.crouching ? 1.4 : 1.85);
+    const targetCam = this.camMode === 1
+      ? new THREE.Vector3(this.pos.x, this.pos.y + 1.62, this.pos.z)
+      : new THREE.Vector3(
+        this.pos.x + Math.sin(this.camYaw) * camDist + Math.cos(this.camYaw) * shoulder,
+        Math.max(groundY + 0.85, this.pos.y + filmHeight + Math.sin(this.camPitch) * camDist * 0.72),
+        this.pos.z + Math.cos(this.camYaw) * camDist - Math.sin(this.camYaw) * shoulder
+      );
 
     if (this.switchBlend > 0.01) {
       // Exact GTA V 3-step sky-zoom character switch (climb -> aerial pan across Srinagar -> 3-step drop)
