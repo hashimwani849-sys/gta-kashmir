@@ -115,6 +115,7 @@ export function attachKashmiriPheran(targetRoot: THREE.Object3D, style: PheranSt
 
   // Natural mid-thigh tailored Pheran jacket (leaves knees, boots & striding legs visible)
   const upperTunic = new THREE.CylinderGeometry(0.158, 0.198, 0.54, 16);
+  upperTunic.rotateY(Math.PI); // Put u=0.5 Tilla neck/chest placket on +Z front instead of -Z back
   upperTunic.scale(1.04, 1, 0.76);
   upperTunic.translate(0, 1.13, 0);
   const collarTrim = new THREE.CylinderGeometry(0.118, 0.142, 0.08, 14);
