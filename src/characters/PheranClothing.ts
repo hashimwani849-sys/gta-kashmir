@@ -123,9 +123,16 @@ export function attachKashmiriPheran(targetRoot: THREE.Object3D, style: PheranSt
   const upperMerged = mergeGeometries([upperTunic.toNonIndexed(), collarTrim.toNonIndexed()], false);
   if (upperMerged) pheranGroup.add(new THREE.Mesh(upperMerged, woolMat));
 
-  // Subtle lower coat flare (mid-thigh height so lower legs/calves stride freely)
+  // Clean lower coat skirt without chest placket texture repeat (wool weave + hem trim only)
+  const hemMat = new THREE.MeshStandardMaterial({
+    color: paletteEntry.hex,
+    normalMap,
+    roughness: 0.9,
+    metalness: 0.03,
+    side: THREE.DoubleSide,
+  });
   const hemGeo = new THREE.CylinderGeometry(0.195, 0.224, 0.28, 16, 1, true, Math.PI * 0.12, Math.PI * 1.76);
-  const hemMesh = new THREE.Mesh(hemGeo, woolMat);
+  const hemMesh = new THREE.Mesh(hemGeo, hemMat);
   hemMesh.position.set(0, 0.74, -0.01);
   hemMesh.scale.set(1.03, 1, 0.78);
   pheranGroup.add(hemMesh);

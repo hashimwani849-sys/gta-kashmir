@@ -221,11 +221,16 @@ export class WorldBuilder {
     const groundTex = this.makeCanvasTex((ctx, w, h) => {
       ctx.fillStyle = '#9aa88c';
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 3200; i++) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)';
-        ctx.fillRect((i * 73) % w, (i * 139) % h, 2, 2);
+      let s = 1337;
+      const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+      for (let i = 0; i < 4200; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.065)';
+        const rx = Math.floor(rnd() * w);
+        const ry = Math.floor(rnd() * h);
+        const sz = i % 5 === 0 ? 3 : 2;
+        ctx.fillRect(rx, ry, sz, sz);
       }
-    }, 256, 256, 48);
+    }, 256, 256, 36);
 
     const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex, roughness: 0.92 });
     applyGulmargSnowShader(terrainMat, this.kShaders.uSnowAmount);
@@ -335,11 +340,14 @@ export class WorldBuilder {
       }
     }
 
-    // Smooth central Lal Chowk plaza apron around Ghanta Ghar (OSM or fallback coord)
+    // Smooth wide central Lal Chowk paved town plaza around Ghanta Ghar + stone benches/planters
     const gh = this.map.pois.find(p => p.id === 'ghanta_ghar') || { x: 0, z: 260 };
-    const plazaDisk = new THREE.CylinderGeometry(24, 24, 0.17, 32);
+    const plazaDisk = new THREE.CylinderGeometry(42, 42, 0.17, 40);
     plazaDisk.translate(gh.x, 0.115, gh.z);
     roadGeoms.push(plazaDisk.toNonIndexed());
+    const outerApron = new THREE.BoxGeometry(118, 0.12, 92);
+    outerApron.translate(gh.x, 0.06, gh.z);
+    sidewalkGeoms.push(outerApron.toNonIndexed());
 
     const swMesh = mergeGeometries(sidewalkGeoms, false);
     if (swMesh) {

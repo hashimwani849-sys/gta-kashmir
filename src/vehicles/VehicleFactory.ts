@@ -360,19 +360,30 @@ export class VehicleFactory {
     }
 
     if (kind === 'splendor') {
-      // Classic Kashmir Hero Splendor commuter bike
-      const tank = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.68), paintMat);
-      tank.position.set(0, 0.88, 0.15);
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.84), trimMat);
-      seat.position.set(0, 0.78, -0.45);
-      const cowl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.28), paintMat);
-      cowl.position.set(0, 1.02, 0.65);
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.08), headMat);
-      hl.position.set(0, 1.0, 0.8);
+      // Sculpted Kashmir Hero Splendor commuter bike (teardrop tank, contoured seat, twin shocks, fork & muffler)
+      const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.42, 6, 10), paintMat);
+      tank.rotation.x = Math.PI / 2;
+      tank.position.set(0, 0.88, 0.18);
+      const seat = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.56, 6, 10), trimMat);
+      seat.rotation.x = Math.PI / 2;
+      seat.position.set(0, 0.77, -0.38);
+      const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.3, 10), paintMat);
+      cowl.rotation.x = -0.35;
+      cowl.position.set(0, 1.0, 0.62);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.13, 0.08), headMat);
+      hl.position.set(0, 0.99, 0.76);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.06), brakeMat);
+      tl.position.set(0, 0.78, -0.84);
       const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.3, 8), chromeMat);
       exhaust.rotation.x = Math.PI / 2;
       exhaust.position.set(0.2, 0.38, -0.35);
-      bodyPivot.add(tank, seat, cowl, hl, exhaust);
+      for (const fx of [-0.11, 0.11]) {
+        const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.68, 6), chromeMat);
+        fork.rotation.x = -0.28;
+        fork.position.set(fx, 0.66, 0.62);
+        bodyPivot.add(fork);
+      }
+      bodyPivot.add(tank, seat, cowl, hl, tl, exhaust);
       for (const wz of [0.74, -0.74]) {
         const w = makeWheelMesh(0.33, 0.13);
         w.position.set(0, 0.33, wz);
@@ -413,19 +424,32 @@ export class VehicleFactory {
     }
 
     if (kind === 'smartbus') {
-      // Srinagar Smart City Bus (Teal & Cream livery, panoramic glass, roof AC pod, JK-01 plate)
-      const busHull = new THREE.Mesh(new THREE.BoxGeometry(2.25, 2.35, 7.6), paintMat);
-      busHull.position.set(0, 1.62, 0);
-      const creamStripe = new THREE.Mesh(new THREE.BoxGeometry(2.28, 0.62, 7.62), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.5 }));
-      creamStripe.position.set(0, 1.05, 0);
-      const windows = new THREE.Mesh(new THREE.BoxGeometry(2.29, 0.92, 6.8), glassMat);
+      // Beveled Sculpted Srinagar Smart City Coach (rounded roofline, cream livery, AC pods, tail/headlamps)
+      const busPts: [number, number][] = [
+        [-3.75, 0.35], [3.75, 0.35], [3.82, 1.35], [3.54, 2.66], [-3.62, 2.66], [-3.78, 1.48],
+      ];
+      const busHull = new THREE.Mesh(createExtrudedProfile(busPts, 2.2, 0.14), paintMat);
+      busHull.position.set(0, 1.54, 0);
+      const creamStripe = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.56, 7.55), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.48 }));
+      creamStripe.position.set(0, 1.04, 0);
+      const windows = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.88, 6.7), glassMat);
       windows.position.set(0, 2.02, 0.08);
-      const acPod = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.28, 2.8), new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.55 }));
-      acPod.position.set(0, 2.92, -0.4);
+      const acPod = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.24, 2.8), new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.55 }));
+      acPod.position.set(0, 2.94, -0.4);
       const routeTex = makeDecalTex(['SRINAGAR SMART BUS', 'LAL CHOWK — HAZRATBAL'], '#111827', '#f59e0b', 256, 64);
       const routeSign = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 0.34), new THREE.MeshBasicMaterial({ map: routeTex }));
-      routeSign.position.set(0, 2.52, 3.82);
-      bodyPivot.add(busHull, creamStripe, windows, acPod, routeSign);
+      routeSign.position.set(0, 2.48, 3.84);
+      const rearPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.2), new THREE.MeshBasicMaterial({ map: makeDecalTex([plateText], '#f8fafc', '#111827', 256, 56) }));
+      rearPlate.rotation.y = Math.PI;
+      rearPlate.position.set(0, 0.62, -3.9);
+      for (const bx of [-0.84, 0.84]) {
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.08), brakeMat);
+        tl.position.set(bx, 0.92, -3.88);
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.08), headMat);
+        hl.position.set(bx, 0.84, 3.88);
+        bodyPivot.add(tl, hl);
+      }
+      bodyPivot.add(busHull, creamStripe, windows, acPod, routeSign, rearPlate);
       for (const [wx, wz] of [[-1.1, 2.35], [1.1, 2.35], [-1.1, -2.35], [1.1, -2.35]] as [number, number][]) {
         const w = makeWheelMesh(0.48, 0.32);
         w.position.set(wx, 0.48, wz);
