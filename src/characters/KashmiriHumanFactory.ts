@@ -223,7 +223,8 @@ export class KashmiriHumanFactory {
 
     if (gltf) {
       const clone = SkeletonUtils.clone(gltf.scene);
-      clone.rotation.y = Math.PI; // Soldier/Xbot face -Z in source; flip to +Z forward
+      // Xbot.glb already faces +Z; only flip Soldier.glb which faces -Z in source
+      clone.rotation.y = gltf === this.soldierGltf ? Math.PI : 0;
 
       // Style rigged skeleton meshes so ZERO pink robot joints or soldier visor ever show!
       const pStylePreview = { ...randomPheranStyle(seed), ...customStyle };

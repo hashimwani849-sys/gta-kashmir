@@ -281,10 +281,13 @@ async function boot() {
       cinematic.skip();
       hud.setLetterbox(false);
       skyDropActive = false;
+      player.switchProtagonist('ayaan');
+      player.switchBlend = 0;
       player.activeVehicle = null;
       if (player.activeRig) player.activeRig.group.visible = true;
       const gh = mapData.pois.find(p => p.id === 'ghanta_ghar') || { x: 0, z: 260 };
       player.pos.set(gh.x + 10, 0.2, gh.z + 22);
+      player.yaw = Math.PI + 0.28;
       player.camYaw = 0.28;
       player.camPitch = 0.14;
       const amb = vehicles.vehicles.find(v => v.kind === 'ambassador');
@@ -300,8 +303,11 @@ async function boot() {
       wanted.update(0.016, performance.now() / 1000, player, true, m => hud.showSlangToast(m), () => {}, () => {});
     },
     testCharacterSwitch() {
+      qaRenderPaused = true;
+      player.switchProtagonist('ayaan');
       player.switchProtagonist('zaid');
-      player.update(0.18, performance.now() / 1000, camera, false);
+      for (let i = 0; i < 4; i++) player.update(0.15, performance.now() / 1000, camera, false);
+      renderer.render(scene, camera);
     },
     spawnAmbassadorAndSumo() {
       skyDropActive = false;
@@ -342,6 +348,7 @@ async function boot() {
     },
     openPhone() { hud.togglePhone(); },
     triggerFinaleCredits() {
+      qaRenderPaused = false;
       campaign.triggerEnding('zindabad_kashmir', player, wanted, audio, memes, (rew, end) => {
         save.cash += rew; save.endingChosen = end; save.grapplerUnlocked = true; persist();
       });

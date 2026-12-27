@@ -76,22 +76,21 @@ export function createDalLakeWaterMaterial(u: KashmirShaderUniforms): THREE.Shad
         vec3 halfV = normalize(uSunDir + viewDir + vec3(1e-5));
         float spec = pow(max(dot(n, halfV), 0.0), 96.0);
 
-        // Expanding Shikara wake rings near active boat/watercraft
+        // Expanding Shikara wake rings near active boat/watercraft (world-space, seamless)
         float dShikara = length(vWorld.xz - uShikaraPos.xz);
-        float wakeMask = smoothstep(26.0, 2.0, dShikara);
-        float wakeRing = max(0.0, sin(dShikara * 1.65 - uTime * 6.5)) * wakeMask * 0.45;
+        float wakeMask = smoothstep(22.0, 2.5, dShikara);
+        float wakeRing = max(0.0, sin(dShikara * 1.45 - uTime * 5.8)) * wakeMask * 0.28;
 
-        // Shoreline & shallow-reed foam band near Jhelum banks and Dal ghats
-        float bankRipple = smoothstep(0.06, 0.0, abs(vUv.x - 0.5) - 0.46) + smoothstep(0.06, 0.0, abs(vUv.y - 0.5) - 0.46);
-        float foamNoise = 0.5 + 0.5 * sin(vWorld.x * 0.9 + uTime * 2.1) * cos(vWorld.z * 0.85 - uTime * 1.6);
-        float foam = clamp(wakeRing + bankRipple * foamNoise * 0.35, 0.0, 0.72);
+        // Subtle organic Dal Lake caustic shimmer without UV seam bands
+        float shimmerNoise = max(0.0, sin(vWorld.x * 0.35 + uTime * 1.6) * cos(vWorld.z * 0.32 - uTime * 1.2));
+        float foam = clamp(wakeRing + shimmerNoise * 0.08, 0.0, 0.55);
 
-        // Subtle reflected warm saffron/mountain horizon tint
-        vec3 col = mix(uDeepColor, uSkyColor * 1.08, clamp(fresnel * 0.88 + 0.12, 0.0, 1.0));
-        col += vec3(1.0, 0.92, 0.74) * spec * 1.15;
-        col = mix(col, vec3(0.92, 0.97, 1.0), foam * 0.65);
+        // Reflected sky, Zabarwan horizon tint & specular sunlight
+        vec3 col = mix(uDeepColor, uSkyColor * 1.06, clamp(fresnel * 0.85 + 0.14, 0.0, 1.0));
+        col += vec3(1.0, 0.92, 0.74) * spec * 1.1;
+        col = mix(col, vec3(0.92, 0.97, 1.0), foam * 0.55);
 
-        gl_FragColor = vec4(col, 0.93 - bankRipple * 0.18);
+        gl_FragColor = vec4(col, 0.94);
       }
     `,
     transparent: true,

@@ -14,13 +14,13 @@ export interface PheranStyle {
 }
 
 const PHERAN_PALETTE = [
-  { name: 'Charcoal Tweed', hex: 0x374151, css: '#374151' },
-  { name: 'Kashmiri Maroon', hex: 0x6b1d28, css: '#6b1d28' },
-  { name: 'Olive Wool', hex: 0x3f4a3c, css: '#3f4a3c' },
-  { name: 'Forest Pine', hex: 0x1e4d3b, css: '#1e4d3b' },
-  { name: 'Midnight Navy', hex: 0x1e3252, css: '#1e3252' },
-  { name: 'Brown Wool', hex: 0x5c4738, css: '#5c4738' },
-  { name: 'Warm Cream', hex: 0xd6cbb8, css: '#d6cbb8' },
+  { name: 'Charcoal Tweed', hex: 0x3b3f45, css: '#3b3f45' },
+  { name: 'Kashmiri Maroon', hex: 0x5d242a, css: '#5d242a' },
+  { name: 'Olive Wool', hex: 0x3c4639, css: '#3c4639' },
+  { name: 'Forest Pine', hex: 0x264437, css: '#264437' },
+  { name: 'Earth Slate', hex: 0x36414f, css: '#36414f' },
+  { name: 'Walnut Wool', hex: 0x544235, css: '#544235' },
+  { name: 'Oatmeal Wool', hex: 0xbcb09e, css: '#bcb09e' },
 ];
 
 const fabricTexCache = new Map<string, { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture }>();
@@ -113,20 +113,20 @@ export function attachKashmiriPheran(targetRoot: THREE.Object3D, style: PheranSt
 
   const pheranGroup = new THREE.Group();
 
-  // Tailored full-wrap Kashmiri Pheran tunic + collar trim (clean silhouette over animated skeleton!)
-  const upperTunic = new THREE.CylinderGeometry(0.165, 0.215, 0.66, 16);
-  upperTunic.scale(1.04, 1, 0.78);
-  upperTunic.translate(0, 1.09, 0);
-  const collarTrim = new THREE.CylinderGeometry(0.12, 0.145, 0.09, 14);
-  collarTrim.translate(0, 1.43, 0);
+  // Natural mid-thigh tailored Pheran jacket (leaves knees, boots & striding legs visible)
+  const upperTunic = new THREE.CylinderGeometry(0.158, 0.198, 0.54, 16);
+  upperTunic.scale(1.04, 1, 0.76);
+  upperTunic.translate(0, 1.13, 0);
+  const collarTrim = new THREE.CylinderGeometry(0.118, 0.142, 0.08, 14);
+  collarTrim.translate(0, 1.42, 0);
   const upperMerged = mergeGeometries([upperTunic.toNonIndexed(), collarTrim.toNonIndexed()], false);
   if (upperMerged) pheranGroup.add(new THREE.Mesh(upperMerged, woolMat));
 
-  // Knee-length Pheran coat skirt (smooth tailored hem sway, zero leg clipping)
-  const hemGeo = new THREE.CylinderGeometry(0.212, 0.246, 0.36, 16, 1, true);
+  // Subtle lower coat flare (mid-thigh height so lower legs/calves stride freely)
+  const hemGeo = new THREE.CylinderGeometry(0.195, 0.224, 0.28, 16, 1, true, Math.PI * 0.12, Math.PI * 1.76);
   const hemMesh = new THREE.Mesh(hemGeo, woolMat);
-  hemMesh.position.set(0, 0.62, 0);
-  hemMesh.scale.set(1.04, 1, 0.8);
+  hemMesh.position.set(0, 0.74, -0.01);
+  hemMesh.scale.set(1.03, 1, 0.78);
   pheranGroup.add(hemMesh);
 
   // Sleek wrapped Kashmiri neck scarf (no protruding straps!)
@@ -167,18 +167,13 @@ export function attachKashmiriPheran(targetRoot: THREE.Object3D, style: PheranSt
     }
   }
 
-  // Subtle Kangri firepot pocket glow
+  // Subtle Kangri firepot nestled inside front Pheran lap (muted warm wicker, no floating chest box)
   let kangriGlow: THREE.PointLight | undefined;
   if (style.hasKangri) {
-    const willowMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 });
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.04, 0.09, 10), willowMat);
-    pot.position.set(0.06, 1.02, 0.16);
-    const ember = new THREE.Mesh(
-      new THREE.SphereGeometry(0.03, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.8 })
-    );
-    ember.position.set(0.06, 1.06, 0.16);
-    pheranGroup.add(pot, ember);
+    const willowMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.92 });
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.075, 10), willowMat);
+    pot.position.set(0.04, 0.96, 0.11);
+    pheranGroup.add(pot);
   }
 
   // Cold winter breath vapor puff

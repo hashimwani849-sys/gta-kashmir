@@ -55,6 +55,10 @@ export class VehicleManager {
     const fleet: { kind: VehicleKind; name: string; x: number; z: number; yaw: number; color: number }[] = [
       { kind: 'ambassador', name: 'Black Hindustan Ambassador', x: 8, z: 244, yaw: 0.25, color: 0x111827 },
       { kind: 'sumo', name: 'Tata Sumo Tourist Taxi', x: 18, z: 254, yaw: 0.25, color: 0xf8fafc },
+      { kind: 'splendor', name: 'Hero Splendor Kashmir', x: -16, z: 248, yaw: 0.75, color: 0x1f2937 },
+      { kind: 'eauto', name: 'Srinagar Battery E-Auto', x: 26, z: 238, yaw: -0.6, color: 0x15803d },
+      { kind: 'smartbus', name: 'Srinagar Smart City Bus', x: -38, z: 254, yaw: 1.55, color: 0x0f766e },
+      { kind: 'tonga', name: 'Kashmiri Heritage Tonga', x: 910, z: -145, yaw: 0.35, color: 0x991b1b },
       { kind: 'sumo', name: 'Tata Sumo Gold Cab', x: -24, z: 274, yaw: -1.4, color: 0xfacc15 },
       { kind: 'auto', name: 'Kashmir Yellow/Black Auto-Rickshaw', x: -222, z: 730, yaw: 0.65, color: 0xfacc15 },
       { kind: 'snowmobile', name: 'Camo Gulmarg Snowmobile', x: 1680, z: -1620, yaw: 0.4, color: 0x3f4a3c },
@@ -235,7 +239,7 @@ export class VehicleManager {
     }
 
     if (v.built.headlightCones) {
-      const lightsOn = !pddBlackout || v.kind === 'police';
+      const lightsOn = this.world.isHeadlightsTime() && !this.world.pddBlackout;
       v.built.headlightCones.forEach(c => { c.visible = lightsOn && !v.destroyed; });
     }
     if (v.built.glassMat && v.hp < 55) {

@@ -232,7 +232,7 @@ html, body {
   .hud-bottom-right { bottom: 8px; right: 12px; }
   .speedo-box { font-size: 18px; padding: 4px 10px; }
   .street-toast { font-size: 10.5px; padding: 3px 8px; }
-  .phone-shell { bottom: 68px; right: 12px; max-height: 70vh; }
+  .phone-shell { top: 54px; bottom: auto; right: 12px; max-height: calc(100vh - 112px); }
   .subtitle-box { left: 54%; bottom: 8px; max-width: 40vw; font-size: 10.5px; padding: 5px 10px; }
 }
 

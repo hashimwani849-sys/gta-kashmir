@@ -1,10 +1,16 @@
 export type GraphicsQuality = 'mobile' | 'low' | 'medium' | 'high' | 'ultra';
 export type WeatherMode = 'clear' | 'golden' | 'rain' | 'snow';
+export type SeasonMode = 'spring' | 'summer' | 'autumn' | 'winter';
+export type KashmirItemId = 'kangri' | 'noonchai' | 'umbrella' | 'torch';
 export type WeaponId = 'fists' | 'pistol' | 'smg' | 'rifle' | 'shotgun' | 'sniper' | 'sticky' | 'grappler';
 export type VehicleKind =
   | 'ambassador'
   | 'snowmobile'
   | 'sumo'
+  | 'splendor'
+  | 'eauto'
+  | 'smartbus'
+  | 'tonga'
   | 'supercar'
   | 'suv'
   | 'hatchback'
@@ -96,6 +102,7 @@ export interface SaveState {
   totalPlaySec: number;
   quality: GraphicsQuality;
   weather: WeatherMode;
+  season?: SeasonMode;
   timeOfDay: number;
   touchControls: boolean;
   englishSlangMeanings: boolean;

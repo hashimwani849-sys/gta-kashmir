@@ -23,6 +23,8 @@ export class WantedSystem {
   public statusBanner: 'none' | 'wasted' | 'busted' = 'none';
   public units: PoliceUnit[] = [];
   private roadblocks: THREE.Group[] = [];
+  private reporterVan: { built: BuiltVehicleMeshes; pos: THREE.Vector3; yaw: number; active: boolean } | null = null;
+  private reporterAnnounced = false;
   private barkTimer = 0;
 
   constructor(private scene: THREE.Scene, private world: WorldBuilder) {
@@ -58,6 +60,10 @@ export class WantedSystem {
       this.scene.add(built.group);
       this.units.push({ built, pos: built.group.position, yaw: 0, active: false, isChopper, isBoat, kind, searchlight });
     }
+    const pressBuilt = vf.build('suv', 0xd6cbb8, 'PRESS-01');
+    pressBuilt.group.visible = false;
+    this.scene.add(pressBuilt.group);
+    this.reporterVan = { built: pressBuilt, pos: pressBuilt.group.position, yaw: 0, active: false };
   }
 
   private createRoadblocks() {
@@ -97,6 +103,8 @@ export class WantedSystem {
     this.stars = 0;
     this.flashing = false;
     this.escapeTimer = 0;
+    this.reporterAnnounced = false;
+    if (this.reporterVan) { this.reporterVan.active = false; this.reporterVan.built.group.visible = false; }
     for (const u of this.units) { u.active = false; u.built.group.visible = false; }
     for (const rb of this.roadblocks) rb.visible = false;
   }
@@ -150,6 +158,31 @@ export class WantedSystem {
     if (this.barkTimer <= 0) {
       this.barkTimer = 8.5;
       onBark(formatSlang(pickSlang('police'), showEnglish));
+    }
+
+    // Srinagar News Reporter arrives at 1-2 stars before SWAT escalation
+    if (this.reporterVan) {
+      if (!this.reporterVan.active && this.stars >= 1) {
+        this.reporterVan.active = true;
+        this.reporterVan.built.group.visible = true;
+        this.reporterVan.pos.set(player.pos.x + 48, 0, player.pos.z + 32);
+        if (!this.reporterAnnounced) {
+          this.reporterAnnounced = true;
+          onBark('Srinagar Press Van filming at scene!');
+        }
+      }
+      if (this.reporterVan.active) {
+        const rdx = player.pos.x - this.reporterVan.pos.x;
+        const rdz = player.pos.z - this.reporterVan.pos.z;
+        const rd = Math.hypot(rdx, rdz);
+        this.reporterVan.yaw = Math.atan2(rdx, rdz);
+        if (rd > 20) {
+          this.reporterVan.pos.x += Math.sin(this.reporterVan.yaw) * 14 * dt;
+          this.reporterVan.pos.z += Math.cos(this.reporterVan.yaw) * 14 * dt;
+        }
+        this.reporterVan.pos.y = this.world.sampleTerrainHeight(this.reporterVan.pos.x, this.reporterVan.pos.z);
+        this.reporterVan.built.group.rotation.y = this.reporterVan.yaw;
+      }
     }
 
     for (const u of this.units) {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
-import type { GraphicsQuality, KashmirHeightmap, KashmirMapData, WeatherMode } from '../types/game';
+import type { GraphicsQuality, KashmirHeightmap, KashmirMapData, SeasonMode, WeatherMode } from '../types/game';
 import {
   applyGulmargSnowShader,
   applyWetAsphaltShader,
@@ -43,6 +43,7 @@ export class WorldBuilder {
   private chinarLeaves!: THREE.Points;
   public envTexture: THREE.Texture | null = null;
   private weatherMode: WeatherMode = 'clear';
+  public seasonMode: SeasonMode = 'autumn';
   private timeOfDay = 15.5;
   public pddBlackout = false;
 
@@ -551,14 +552,14 @@ export class WorldBuilder {
         ctx.fillText(ur, 18, y0 + 78);
       });
     }, 512, 512, 1);
-    this.signMat = new THREE.MeshStandardMaterial({ map: signTex, emissive: 0xffc6e8, emissiveMap: signTex, emissiveIntensity: 0.85 });
+    this.signMat = new THREE.MeshStandardMaterial({ map: signTex, emissive: 0xf3e8d2, emissiveMap: signTex, emissiveIntensity: 0.28 });
     if (signGeoms.length > 0) {
       const sm = mergeGeometries(signGeoms, false);
       if (sm) this.scene.add(new THREE.Mesh(sm, this.signMat));
     }
     if (neonFrameGeoms.length > 0) {
       const nfm = mergeGeometries(neonFrameGeoms, false);
-      if (nfm) this.scene.add(new THREE.Mesh(nfm, new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x22d3ee, emissiveIntensity: 1.8 })));
+      if (nfm) this.scene.add(new THREE.Mesh(nfm, new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.72 })));
     }
   }
 
@@ -568,10 +569,13 @@ export class WorldBuilder {
     const tower = new THREE.Group();
     tower.position.set(gh.x, 0, gh.z);
     const stone = new THREE.MeshStandardMaterial({ color: 0x7c6f64, roughness: 0.85 });
+    const plinthMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 });
     const cream = new THREE.MeshStandardMaterial({ color: 0xf1ece1, roughness: 0.65 });
     const timber = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78 });
+    const stepPlinth = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.65, 10.6), plinthMat);
+    stepPlinth.position.y = 0.32;
     const base = new THREE.Mesh(new THREE.BoxGeometry(7.4, 3.2, 7.4), stone);
-    base.position.y = 1.6;
+    base.position.y = 1.75;
     const shaft = new THREE.Mesh(new THREE.BoxGeometry(5.0, 15.6, 5.0), cream);
     shaft.position.y = 11.0;
     const balcony = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.55, 6.4), timber);
@@ -596,7 +600,7 @@ export class WorldBuilder {
       f.position.x = Math.sin(a) * 2.58; f.position.z = Math.cos(a) * 2.58; f.rotation.y = a;
       tower.add(f);
     }
-    tower.add(base, shaft, balcony, spire);
+    tower.add(stepPlinth, base, shaft, balcony, spire);
     this.scene.add(tower);
 
     // Sculpted Timber Zero Bridge over Jhelum River
@@ -854,9 +858,22 @@ export class WorldBuilder {
     this.applyTimeAndWeather();
   }
 
+  public setSeason(season: SeasonMode) {
+    this.seasonMode = season;
+    if (season === 'winter') this.weatherMode = 'snow';
+    else if (this.weatherMode === 'snow') this.weatherMode = 'clear';
+    if (this.chinarLeaves) this.chinarLeaves.visible = season === 'autumn' || season === 'spring';
+    this.applyTimeAndWeather();
+  }
+
   public setBlackout(active: boolean) {
     this.pddBlackout = active;
     this.applyTimeAndWeather();
+  }
+
+  public isHeadlightsTime(): boolean {
+    const t = this.weatherMode === 'golden' ? 17.6 : this.timeOfDay;
+    return this.pddBlackout || this.weatherMode === 'rain' || t < 7.5 || t > 16.8;
   }
 
   private applyTimeAndWeather() {
@@ -899,7 +916,7 @@ export class WorldBuilder {
     (this.scene.fog as THREE.FogExp2).density = this.weatherMode === 'rain' || this.weatherMode === 'snow' ? 0.00085 : 0.00038;
     this.waterMaterial?.uniforms.uSkyColor.value.setHex(waterReflectionHex);
     this.kShaders.uSkyColor.value.setHex(waterReflectionHex);
-    this.kShaders.uSnowAmount.value = this.weatherMode === 'snow' ? 0.94 : 0.36;
+    this.kShaders.uSnowAmount.value = (this.weatherMode === 'snow' || this.seasonMode === 'winter') ? 0.92 : this.seasonMode === 'spring' ? 0.14 : 0.28;
     this.kShaders.uRainWet.value = this.weatherMode === 'rain' ? 1.0 : 0.0;
     this.kShaders.uWindowGlow.value = this.pddBlackout ? 0.04 : !isDay ? 0.95 : (t > 16.5 || t < 7.5 || this.weatherMode === 'golden') ? 0.65 : 0.12;
 

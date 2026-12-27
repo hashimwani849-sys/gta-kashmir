@@ -74,13 +74,13 @@ function makeWheelMesh(radius = 0.42, width = 0.28): THREE.Mesh {
 }
 
 const sharedShadowMat: { val: THREE.MeshBasicMaterial | null } = { val: null };
-const sharedConeGeo = new THREE.ConeGeometry(1.05, 8.2, 12, 1, true);
-sharedConeGeo.translate(0, -4.1, 0);
-sharedConeGeo.rotateX(Math.PI / 2); // Tip at origin pointing +Z forward
+const sharedConeGeo = new THREE.ConeGeometry(0.62, 5.4, 12, 1, true);
+sharedConeGeo.rotateX(-Math.PI / 2); // Base flares toward +Z forward, apex starts at -Z
+sharedConeGeo.translate(0, 0, 2.7); // Apex right at vehicle lamp pointing forward (+Z)
 const sharedConeMat = new THREE.MeshBasicMaterial({
   color: 0xfef3c7,
   transparent: true,
-  opacity: 0.13,
+  opacity: 0.065,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
   side: THREE.DoubleSide,
@@ -356,6 +356,113 @@ export class VehicleFactory {
         wheels.push(w);
       }
       group.add(makeContactShadow(1.6, 2.6));
+      return { group, bodyPivot, wheels, brakeMat, paintMat, isBoat: false, isHeli: false };
+    }
+
+    if (kind === 'splendor') {
+      // Classic Kashmir Hero Splendor commuter bike
+      const tank = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.68), paintMat);
+      tank.position.set(0, 0.88, 0.15);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.84), trimMat);
+      seat.position.set(0, 0.78, -0.45);
+      const cowl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.28), paintMat);
+      cowl.position.set(0, 1.02, 0.65);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.08), headMat);
+      hl.position.set(0, 1.0, 0.8);
+      const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.3, 8), chromeMat);
+      exhaust.rotation.x = Math.PI / 2;
+      exhaust.position.set(0.2, 0.38, -0.35);
+      bodyPivot.add(tank, seat, cowl, hl, exhaust);
+      for (const wz of [0.74, -0.74]) {
+        const w = makeWheelMesh(0.33, 0.13);
+        w.position.set(0, 0.33, wz);
+        group.add(w);
+        wheels.push(w);
+      }
+      group.add(makeContactShadow(0.95, 2.1));
+      return { group, bodyPivot, wheels, brakeMat, paintMat, isBoat: false, isHeli: false };
+    }
+
+    if (kind === 'eauto') {
+      // Srinagar Green & White Battery E-Auto
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.62, 2.45), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.48 }));
+      lower.position.set(0, 0.62, -0.08);
+      const wind = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.68), glassMat);
+      wind.rotation.x = -0.28;
+      wind.position.set(0, 1.24, 0.94);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.12, 2.25), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 }));
+      roof.position.set(0, 1.66, -0.15);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.08), headMat);
+      hl.position.set(0, 0.68, 1.18);
+      bodyPivot.add(lower, wind, roof, hl);
+      for (const px of [-0.64, 0.64]) {
+        for (const pz of [0.72, -1.05]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 6), trimMat);
+          post.position.set(px, 1.26, pz);
+          bodyPivot.add(post);
+        }
+      }
+      for (const [wx, wz] of [[0, 1.05], [-0.64, -0.85], [0.64, -0.85]] as [number, number][]) {
+        const w = makeWheelMesh(0.26, 0.15);
+        w.position.set(wx, 0.26, wz);
+        group.add(w);
+        wheels.push(w);
+      }
+      group.add(makeContactShadow(1.5, 2.6));
+      return { group, bodyPivot, wheels, brakeMat, paintMat, isBoat: false, isHeli: false };
+    }
+
+    if (kind === 'smartbus') {
+      // Srinagar Smart City Bus (Teal & Cream livery, panoramic glass, roof AC pod, JK-01 plate)
+      const busHull = new THREE.Mesh(new THREE.BoxGeometry(2.25, 2.35, 7.6), paintMat);
+      busHull.position.set(0, 1.62, 0);
+      const creamStripe = new THREE.Mesh(new THREE.BoxGeometry(2.28, 0.62, 7.62), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.5 }));
+      creamStripe.position.set(0, 1.05, 0);
+      const windows = new THREE.Mesh(new THREE.BoxGeometry(2.29, 0.92, 6.8), glassMat);
+      windows.position.set(0, 2.02, 0.08);
+      const acPod = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.28, 2.8), new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.55 }));
+      acPod.position.set(0, 2.92, -0.4);
+      const routeTex = makeDecalTex(['SRINAGAR SMART BUS', 'LAL CHOWK — HAZRATBAL'], '#111827', '#f59e0b', 256, 64);
+      const routeSign = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 0.34), new THREE.MeshBasicMaterial({ map: routeTex }));
+      routeSign.position.set(0, 2.52, 3.82);
+      bodyPivot.add(busHull, creamStripe, windows, acPod, routeSign);
+      for (const [wx, wz] of [[-1.1, 2.35], [1.1, 2.35], [-1.1, -2.35], [1.1, -2.35]] as [number, number][]) {
+        const w = makeWheelMesh(0.48, 0.32);
+        w.position.set(wx, 0.48, wz);
+        group.add(w);
+        wheels.push(w);
+      }
+      group.add(makeContactShadow(2.5, 7.9));
+      return { group, bodyPivot, wheels, brakeMat, paintMat, isBoat: false, isHeli: false };
+    }
+
+    if (kind === 'tonga') {
+      // Heritage Kashmiri Horse Tonga Cart
+      const cartBed = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.24, 1.85), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 }));
+      cartBed.position.set(0, 0.88, -0.45);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.14, 1.65), paintMat);
+      canopy.position.set(0, 2.08, -0.5);
+      const horseBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.15, 6, 10), new THREE.MeshStandardMaterial({ color: 0x4a2c1d, roughness: 0.82 }));
+      horseBody.rotation.x = Math.PI / 2;
+      horseBody.position.set(0, 1.05, 1.55);
+      const horseNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.72, 8), new THREE.MeshStandardMaterial({ color: 0x4a2c1d, roughness: 0.82 }));
+      horseNeck.rotation.x = 0.45;
+      horseNeck.position.set(0, 1.48, 2.18);
+      for (const lx of [-0.18, 0.18]) {
+        for (const lz of [1.15, 1.95]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x3b2216, roughness: 0.85 }));
+          leg.position.set(lx, 0.45, lz);
+          bodyPivot.add(leg);
+        }
+      }
+      bodyPivot.add(cartBed, canopy, horseBody, horseNeck);
+      for (const wx of [-0.88, 0.88]) {
+        const w = makeWheelMesh(0.62, 0.12);
+        w.position.set(wx, 0.62, -0.5);
+        group.add(w);
+        wheels.push(w);
+      }
+      group.add(makeContactShadow(1.8, 3.8));
       return { group, bodyPivot, wheels, brakeMat, paintMat, isBoat: false, isHeli: false };
     }
 

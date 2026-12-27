@@ -17,6 +17,9 @@ export class KashmirWorldEvents {
   private pddTimer = 48;
   public warmth = 100;
   public relativeCooldown = 25;
+  private challanCooldown = 14;
+  public kangriBossNpc: RiggedHumanInstance | null = null;
+  public kangriBossActive = false;
   public relativeNpc: RiggedHumanInstance | null = null;
   public cricketBoys: RiggedHumanInstance[] = [];
   private cricketScattered = false;
@@ -93,6 +96,21 @@ export class KashmirWorldEvents {
     this.relativeNpc = this.humans.spawnHuman(77, { fabricColor: 0x6b1d28, hasKarakuli: true, hasShawl: true });
     this.relativeNpc.group.position.set(-25, 0, 255);
     this.eventGroup.add(this.relativeNpc.group);
+
+    // 4. Traffic Police Naka Booths (Jehangir Chowk & Boulevard Entry)
+    for (const [nx, nz] of [[-445, 295], [990, -340]]) {
+      const barrier = new THREE.Mesh(
+        new THREE.BoxGeometry(8.5, 0.9, 0.45),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.7 })
+      );
+      barrier.position.set(nx, 0.45, nz);
+      this.eventGroup.add(barrier);
+    }
+
+    // 5. Kangri Jang Rival Champion near Lal Chowk South Corner
+    this.kangriBossNpc = this.humans.spawnHuman(91, { fabricColor: 0x6b1d28, hasKarakuli: true, hasKangri: true });
+    this.kangriBossNpc.group.position.set(-30, 0, 290);
+    this.eventGroup.add(this.kangriBossNpc.group);
   }
 
   public triggerPddBlackout(onMsg: (msg: string) => void) {
@@ -165,6 +183,32 @@ export class KashmirWorldEvents {
       if ((m.kind === 'kandur' || m.kind === 'samovar') && Math.hypot(playerPos.x - m.x, playerPos.z - m.z) < 5.5) {
         this.warmth = 100;
         onHeal(0.8 * dt * 15, 25 * dt);
+      }
+    }
+
+    // Traffic Police Naka speed Challan
+    this.challanCooldown = Math.max(0, this.challanCooldown - dt);
+    if (inVehicle && this.challanCooldown <= 0) {
+      for (const [nx, nz] of [[-445, 295], [990, -340]]) {
+        if (Math.hypot(playerPos.x - nx, playerPos.z - nz) < 8.5) {
+          this.challanCooldown = 28;
+          onToast('J&K Traffic Police Naka: Overspeeding Challan ₹500 issued!');
+          break;
+        }
+      }
+    }
+
+    // Kangri Jang Boss encounter
+    if (this.kangriBossNpc) {
+      this.kangriBossNpc.updateVisuals(dt, elapsed, this.kangriBossActive, winterMode);
+      const dk = Math.hypot(playerPos.x - this.kangriBossNpc.group.position.x, playerPos.z - this.kangriBossNpc.group.position.z);
+      if (dk < 9 && !this.kangriBossActive) {
+        this.kangriBossActive = true;
+        this.kangriBossNpc.setAnim('run');
+        onToast('Kangri Jang Duel! Rival challenger in Lal Chowk!');
+      } else if (dk > 26 && this.kangriBossActive) {
+        this.kangriBossActive = false;
+        this.kangriBossNpc.setAnim('idle');
       }
     }
   }

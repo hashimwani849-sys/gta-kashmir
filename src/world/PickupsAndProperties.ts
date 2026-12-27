@@ -50,7 +50,7 @@ export class PickupsAndProperties {
       { kind: 'cash', amount: 4000, x: -460, z: 295 },
     ];
 
-    const colMap: Record<string, number> = { cash: 0x22c55e, health: 0xf43f5e, armor: 0x38bdf8, weapon: 0xfacc15 };
+    const colMap: Record<string, number> = { cash: 0x4d9c68, health: 0xc24141, armor: 0x5b8db8, weapon: 0xe5a93c };
     specs.forEach((sp, id) => {
       const g = new THREE.Group();
       const y = this.world.sampleTerrainHeight(sp.x, sp.z);
@@ -81,12 +81,12 @@ export class PickupsAndProperties {
     ];
     for (const d of defs) {
       const owned = ownedSet.has(d.id);
-      const col = owned ? 0x22c55e : 0x22d3ee;
+      const col = owned ? 0x4d9c68 : 0xe5a93c;
       const ring = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.7, 1.7, 1.8, 18, 1, true),
-        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+        new THREE.CylinderGeometry(1.5, 1.5, 1.2, 18, 1, true),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.34, side: THREE.DoubleSide })
       );
-      ring.position.set(d.x, this.world.sampleTerrainHeight(d.x, d.z) + 0.9, d.z);
+      ring.position.set(d.x, this.world.sampleTerrainHeight(d.x, d.z) + 0.6, d.z);
       this.scene.add(ring);
       this.properties.push({ ...d, owned, ring });
     }
@@ -111,7 +111,7 @@ export class PickupsAndProperties {
     }
     if (cash < p.cost) return `Need ₹${p.cost.toLocaleString()} to buy ${p.name}!`;
     p.owned = true;
-    (p.ring.material as THREE.MeshBasicMaterial).color.setHex(0x22c55e);
+    (p.ring.material as THREE.MeshBasicMaterial).color.setHex(0x4d9c68);
     onSpend(p.cost, p.id);
     return `PROPERTY ACQUIRED: ${p.name} (+₹${p.income.toLocaleString()} income)!`;
   }
