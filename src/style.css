@@ -260,10 +260,16 @@ html, body {
   .loc-header { font-size: 12px; padding: 3px 8px; }
   .ico-btn { width: 26px; height: 26px; }
   .mission-banner { top: 44px; font-size: 11px; max-width: 52vw; padding: 4px 10px; }
+  .slang-toast { top: 82px; font-size: 11px; padding: 4px 10px; }
   .hud-bottom-right { bottom: 8px; right: 12px; }
   .speedo-box { font-size: 18px; padding: 3px 9px; }
   .street-toast { font-size: 10.5px; padding: 3px 8px; }
-  .phone-shell { top: 72px; bottom: auto; right: 12px; max-height: calc(100vh - 126px); }
+  .phone-shell { top: 82px; bottom: 68px; right: 12px; max-height: none; }
+  .wheel-ring { width: 214px; height: 214px; }
+  .wheel-slot { width: 46px; height: 46px; font-size: 8px; }
+  .wheel-slot img { width: 15px; height: 15px; }
+  .wheel-hub { width: 86px; height: 86px; padding: 6px; }
+  .wheel-title { font-size: 14px; }
   .subtitle-box { left: 54%; bottom: 8px; max-width: 40vw; font-size: 10.5px; padding: 5px 10px; }
 }
 
