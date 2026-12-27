@@ -41,18 +41,19 @@ jobs:
 
       - name: Install Python deps, clean 4 opening slides & fetch Kashmir map/assets
         run: |
-          pip install -q requests opencv-python-headless pillow numpy
-          pip install -q rembg onnxruntime || echo "WARN: rembg/onnxruntime unavailable; parallax uses Ken Burns fallback"
-          python3 scripts/prep_opening_screens.py || echo "WARN: opening slide prep failed; raw slides remain as fallback"
-          python3 scripts/fetch_internet_assets.py || echo "WARN: internet asset fetch failed; bundled assets remain"
-          python3 - << 'PY'
+          set +e  # asset enrichment is optional; it must never block the deploy
+          pip install -q requests opencv-python-headless pillow numpy rembg onnxruntime
+          python3 scripts/prep_opening_screens.py || true
+          python3 scripts/fetch_internet_assets.py || true
+          python3 - << 'PY' || true
           import json, subprocess
           from pathlib import Path
           p = Path("public/data/kashmir_map.json")
           roads = json.loads(p.read_text())["stats"]["roads"] if p.exists() else 0
           if roads < 50:
               subprocess.run(["python3", "scripts/fetch_kashmir_map.py"], check=True)
-          PY || echo "WARN: Kashmir map fetch failed; committed map data remains"
+          PY
+          echo "=== Python asset enrichment step completed (non-fatal) ==="
 
       - name: Install Node dependencies & Build
         run: |
