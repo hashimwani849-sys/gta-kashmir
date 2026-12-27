@@ -124,12 +124,12 @@ export class KashmiriHumanFactory {
       new Promise<GLTF | null>((resolve) => {
         loader.load(url, (g) => resolve(g), undefined, () => resolve(null));
       });
-    const [s, x] = await Promise.all([
+    const [s, f] = await Promise.all([
       loadOne('./assets/models/Soldier.glb'),
-      loadOne('./assets/models/Xbot.glb'),
+      loadOne('./assets/models/Michelle.glb'),
     ]);
     this.soldierGltf = s;
-    this.xbotGltf = x;
+    this.xbotGltf = f;
   }
 
   public createIdentity(seed: number): FaceIdentity {
@@ -215,38 +215,35 @@ export class KashmiriHumanFactory {
 
   public spawnHuman(seed: number, customStyle?: Partial<PheranStyle>): RiggedHumanInstance {
     const group = new THREE.Group();
-    // Prefer Xbot.glb for civilian/protagonist proportions (clean articulated limbs, no military helmet)
-    const gltf = this.xbotGltf || this.soldierGltf;
+    // Always use Soldier.glb (real clothed human torso/arms/trousers/boots — zero robotic joints)
+    const gltf = this.soldierGltf || this.xbotGltf;
 
     let mixer: THREE.AnimationMixer;
     const actions: Record<'idle' | 'walk' | 'run', THREE.AnimationAction | null> = { idle: null, walk: null, run: null };
 
     if (gltf) {
       const clone = SkeletonUtils.clone(gltf.scene);
-      // Xbot.glb already faces +Z; only flip Soldier.glb which faces -Z in source
       clone.rotation.y = gltf === this.soldierGltf ? Math.PI : 0;
 
-      // Style rigged skeleton meshes so ZERO pink robot joints or soldier visor ever show!
       const pStylePreview = { ...randomPheranStyle(seed), ...customStyle };
-      const coatMat = new THREE.MeshStandardMaterial({ color: pStylePreview.fabricColor, roughness: 0.86, metalness: 0.04 });
-      const trouserMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9, metalness: 0.05 });
-      const skinFallbackMat = new THREE.MeshStandardMaterial({ color: this.createIdentity(seed).skinHex, roughness: 0.65 });
+      const tint = new THREE.Color(pStylePreview.fabricColor);
 
       clone.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const m = obj as THREE.Mesh;
           if (/visor|helmet|head|eye/i.test(m.name)) {
             m.visible = false;
-          } else if (/joints/i.test(m.name)) {
-            m.material = trouserMat;
-          } else if (/surface/i.test(m.name)) {
-            m.material = coatMat;
           } else {
-            m.material = gltf === this.soldierGltf ? skinFallbackMat : coatMat;
+            const origMat = Array.isArray(m.material) ? m.material[0] : m.material;
+            const clonedMat = (origMat ? origMat.clone() : new THREE.MeshStandardMaterial()) as THREE.MeshStandardMaterial;
+            if (clonedMat.color) clonedMat.color.lerp(tint, 0.52);
+            clonedMat.roughness = 0.78;
+            clonedMat.metalness = 0.05;
+            m.material = clonedMat;
           }
         }
       });
-      // Hide original rig head bone cleanly so our sculpted Kashmiri head replaces it 1:1
+      // Hide original rig head bone cleanly so our sculpted Kashmiri/Vice head replaces it 1:1
       const origHead = clone.getObjectByName('mixamorig:Head');
       if (origHead) origHead.scale.setScalar(0.001);
 

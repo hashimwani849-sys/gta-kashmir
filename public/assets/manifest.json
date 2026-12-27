@@ -232,9 +232,20 @@
   ],
   "photos": [
     {
+      "key": "lal_chowk",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Clock_Tower_Lal_Chowk_Srinagar_J_%26_K.jpg/1280px-Clock_Tower_Lal_Chowk_Srinagar_J_%26_K.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "path": "./assets/photos/lal_chowk.jpg",
+      "license": "Wikimedia CC"
+    },
+    {
       "key": "gulmarg_snow",
-      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Abandoned_Gulmarg_Hotel.jpg/1280px-Abandoned_Gulmarg_Hotel.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
       "path": "./assets/photos/gulmarg_snow.jpg",
+      "source": "Wikimedia Commons (cached)"
+    },
+    {
+      "key": "old_srinagar",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/50/Palace-of-srinagar_0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "path": "./assets/photos/old_srinagar.jpg",
       "license": "Wikimedia CC"
     }
   ]

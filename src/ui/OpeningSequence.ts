@@ -27,6 +27,7 @@ export class OpeningSequence {
   private slideElapsed = 0;
   private tipIdx = 0;
   private pointerOffset = { x: 0, y: 0 };
+  private isRepeat = false;
   private rafId = 0;
   private grainCanvas!: HTMLCanvasElement;
   private audioBadge!: HTMLElement;
@@ -40,6 +41,7 @@ export class OpeningSequence {
     this.root.id = 'gta-opening-root';
     this.root.className = 'opening-root';
     container.appendChild(this.root);
+    this.isRepeat = localStorage.getItem('gta_kashmir_opening_seen') === '1';
     this.loadManifestAndRender();
   }
 
@@ -53,6 +55,7 @@ export class OpeningSequence {
     } catch { /* fallback defaults */ }
 
     this.renderDOM();
+    try { localStorage.setItem('gta_kashmir_opening_seen', '1'); } catch { /* ignore */ }
     this.bindGestureAudio();
     this.loop(performance.now());
   }
@@ -257,6 +260,12 @@ export class OpeningSequence {
       this.mountSlideDOM(this.activeSlideIdx);
       const tipEl = this.root.querySelector('#op-tip-bar');
       if (tipEl) tipEl.textContent = LOADING_MEME_TIPS[this.tipIdx];
+    }
+
+    // Returning players can skip straight in after 4 seconds.
+    if (this.isRepeat && this.slideElapsed >= 4.0) {
+      const skip = this.root.querySelector('#op-skip-btn') as HTMLElement | null;
+      if (skip) skip.style.display = 'block';
     }
 
     const t = Math.min(1, this.slideElapsed / 6.5);

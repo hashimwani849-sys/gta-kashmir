@@ -47,10 +47,15 @@ export class VehicleManager {
 
   public async initFleet(): Promise<void> {
     const loader = new GLTFLoader();
-    const ferrari = await new Promise<GLTF | null>((res) =>
-      loader.load('./assets/models/ferrari.glb', (g) => res(g), undefined, () => res(null))
-    );
-    this.factory = new VehicleFactory(ferrari);
+    const loadOpt = (url: string) =>
+      new Promise<GLTF | null>((res) => loader.load(url, (g) => res(g), undefined, () => res(null)));
+    const [ferrari, moto, truckYellow, truckGreen] = await Promise.all([
+      loadOpt('./assets/models/ferrari.glb'),
+      loadOpt('./assets/models/kenney_moto.glb'),
+      loadOpt('./assets/models/kenney_truck_yellow.glb'),
+      loadOpt('./assets/models/kenney_truck_green.glb'),
+    ]);
+    this.factory = new VehicleFactory(ferrari, moto, truckYellow, truckGreen);
 
     const fleet: { kind: VehicleKind; name: string; x: number; z: number; yaw: number; color: number }[] = [
       { kind: 'ambassador', name: 'Black Hindustan Ambassador', x: 8, z: 244, yaw: 0.25, color: 0x111827 },

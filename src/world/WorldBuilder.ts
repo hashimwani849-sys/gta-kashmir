@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import type { GraphicsQuality, KashmirHeightmap, KashmirMapData, SeasonMode, WeatherMode } from '../types/game';
@@ -10,6 +11,7 @@ import {
   applyWindowParallaxGlowShader,
   createDalLakeWaterMaterial,
   createKashmirShaderUniforms,
+  createViceSunsetSkyMaterial,
 } from '../graphics/KashmirShaders';
 
 (THREE.BufferGeometry.prototype as unknown as { computeBoundsTree: unknown }).computeBoundsTree = computeBoundsTree;
@@ -88,6 +90,8 @@ export class WorldBuilder {
   private chinarCardB!: THREE.InstancedMesh;
   private windUniforms = { uTime: { value: 0 } };
   private kShaders = createKashmirShaderUniforms();
+  private skyDomeMat!: THREE.ShaderMaterial;
+  private skyDomeMesh!: THREE.Mesh;
 
   private isValidWaterPoly(w: { name: string; poly: [number, number][] }): boolean {
     if (w.poly.length < 3) return false;
@@ -148,14 +152,66 @@ export class WorldBuilder {
     this.buildStreetlightsAndChinarTrees();
     this.buildStuntRamps();
     this.buildWeatherParticles();
+    await this.placeKenneyCityProps();
+  }
+
+  private async placeKenneyCityProps() {
+    const loader = new GLTFLoader();
+    const loadOne = (url: string) =>
+      new Promise<GLTF | null>((res) => loader.load(url, (g) => res(g), undefined, () => res(null)));
+    const [bA, bB, bC, bGar, fount, trees] = await Promise.all([
+      loadOne('./assets/models/kenney_bldg_a.glb'),
+      loadOne('./assets/models/kenney_bldg_b.glb'),
+      loadOne('./assets/models/kenney_bldg_c.glb'),
+      loadOne('./assets/models/kenney_bldg_garage.glb'),
+      loadOne('./assets/models/kenney_fountain.glb'),
+      loadOne('./assets/models/kenney_trees.glb'),
+    ]);
+
+    const place = (gltf: GLTF | null, x: number, z: number, scale: number, ry = 0, tintHex?: number) => {
+      if (!gltf) return;
+      const obj = gltf.scene.clone(true);
+      obj.position.set(x, this.sampleTerrainHeight(x, z), z);
+      obj.scale.setScalar(scale);
+      obj.rotation.y = ry;
+      if (tintHex) {
+        const tint = new THREE.Color(tintHex);
+        obj.traverse((ch) => {
+          if ((ch as THREE.Mesh).isMesh) {
+            const m = ch as THREE.Mesh;
+            const mat = (Array.isArray(m.material) ? m.material[0] : m.material)?.clone() as THREE.MeshStandardMaterial | undefined;
+            if (mat && mat.color) { mat.color.lerp(tint, 0.32); m.material = mat; }
+          }
+        });
+      }
+      this.scene.add(obj);
+    };
+
+    const gh = this.map.pois.find(p => p.id === 'ghanta_ghar') || { x: 0, z: 260 };
+    // Kashmir Customs garage + Vice-pastel city storefronts & plaza fountains framing Lal Chowk
+    place(bGar, 310, 206, 13.5, Math.PI, 0x22d3ee);
+    place(bA, gh.x - 48, gh.z - 22, 13.0, Math.PI / 2, 0xf472b6);
+    place(bB, gh.x + 48, gh.z - 24, 13.5, -Math.PI / 2, 0x5eead4);
+    place(bC, gh.x - 46, gh.z + 24, 13.0, Math.PI / 2, 0xfde68a);
+    place(bA, gh.x + 48, gh.z + 26, 13.5, -Math.PI / 2, 0xf4a261);
+    place(fount, gh.x - 28, gh.z + 22, 7.2, 0);
+    place(fount, gh.x + 28, gh.z - 22, 7.2, 0);
+
+    // Dense tree/shrub clusters framing Lal Chowk plaza & Boulevard shore
+    const treeSpots: [number, number, number][] = [
+      [gh.x - 36, gh.z + 36, 9.5], [gh.x + 36, gh.z + 36, 9.5],
+      [gh.x - 36, gh.z - 36, 9.5], [gh.x + 36, gh.z - 36, 9.5],
+      [1005, -240, 11], [1005, -360, 11], [1005, -480, 11], [900, -160, 10],
+    ];
+    treeSpots.forEach(([tx, tz, sc], idx) => place(trees, tx, tz, sc, idx * 0.9));
   }
 
   private setupLightingAndHDRI() {
-    this.scene.fog = new THREE.FogExp2(0x9bb5cc, 0.00042);
-    this.ambientLight = new THREE.AmbientLight(0xdce7f5, 0.55);
-    this.hemiLight = new THREE.HemisphereLight(0xaad2ff, 0x45523b, 0.78);
-    this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.2);
-    this.sunLight.position.set(550, 720, 420);
+    this.scene.fog = new THREE.FogExp2(0xbd6e7e, 0.00034);
+    this.ambientLight = new THREE.AmbientLight(0xffe1c8, 0.56);
+    this.hemiLight = new THREE.HemisphereLight(0xffb480, 0x262136, 0.85);
+    this.sunLight = new THREE.DirectionalLight(0xffb86c, 2.25);
+    this.sunLight.position.set(-550, 260, -720);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(1024, 1024);
     const d = 480;
@@ -166,7 +222,11 @@ export class WorldBuilder {
     this.sunLight.shadow.camera.far = 2000;
     this.scene.add(this.ambientLight, this.hemiLight, this.sunLight);
 
-    // Load real Poly Haven mountain HDRI via PMREMGenerator
+    this.skyDomeMat = createViceSunsetSkyMaterial(this.kShaders.uSunDir);
+    this.skyDomeMesh = new THREE.Mesh(new THREE.SphereGeometry(3150, 32, 18), this.skyDomeMat);
+    this.scene.add(this.skyDomeMesh);
+
+    // Load real Poly Haven mountain HDRI via PMREMGenerator for crisp vehicle & water IBL reflections
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     new RGBELoader().load(
       './assets/textures/kashmir_mountain.hdr',
@@ -174,7 +234,6 @@ export class WorldBuilder {
         const env = pmrem.fromEquirectangular(hdr).texture;
         this.envTexture = env;
         this.scene.environment = env;
-        this.scene.background = env;
         hdr.dispose();
         pmrem.dispose();
       },
@@ -237,6 +296,33 @@ export class WorldBuilder {
     const mesh = new THREE.Mesh(geo, terrainMat);
     mesh.receiveShadow = true;
     this.scene.add(mesh);
+
+    // Dramatic 360-degree Himalayan & Zabarwan Mountain Ring framing the Kashmir valley skyline
+    const ringSegs = 96;
+    const rimPos: number[] = [];
+    const rimCols: number[] = [];
+    const peakHeights = [190, 260, 145, 295, 210, 175, 320, 230];
+    for (let i = 0; i < ringSegs; i++) {
+      const a0 = (i / ringSegs) * Math.PI * 2;
+      const a1 = ((i + 1) / ringSegs) * Math.PI * 2;
+      const h0 = peakHeights[i % peakHeights.length] + Math.sin(i * 1.7) * 55;
+      const h1 = peakHeights[(i + 1) % peakHeights.length] + Math.sin((i + 1) * 1.7) * 55;
+      const rIn = 1750, rPeak = 2350;
+      const x0i = Math.cos(a0) * rIn, z0i = Math.sin(a0) * rIn;
+      const x1i = Math.cos(a1) * rIn, z1i = Math.sin(a1) * rIn;
+      const x0p = Math.cos(a0) * rPeak, z0p = Math.sin(a0) * rPeak;
+      const x1p = Math.cos(a1) * rPeak, z1p = Math.sin(a1) * rPeak;
+
+      rimPos.push(x0i, -8, z0i, x1i, -8, z1i, x0p, h0, z0p);
+      rimCols.push(0.16, 0.21, 0.26, 0.16, 0.21, 0.26, 0.92, 0.93, 0.98);
+      rimPos.push(x1i, -8, z1i, x1p, h1, z1p, x0p, h0, z0p);
+      rimCols.push(0.16, 0.21, 0.26, 0.92, 0.93, 0.98, 0.92, 0.93, 0.98);
+    }
+    const rimGeo = new THREE.BufferGeometry();
+    rimGeo.setAttribute('position', new THREE.Float32BufferAttribute(rimPos, 3));
+    rimGeo.setAttribute('color', new THREE.Float32BufferAttribute(rimCols, 3));
+    rimGeo.computeVertexNormals();
+    this.scene.add(new THREE.Mesh(rimGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
   }
 
   private buildWater() {
@@ -495,15 +581,27 @@ export class WorldBuilder {
     }
 
     const bLoader = new THREE.TextureLoader();
-    const wallTex = bLoader.load('./assets/textures/brick_diffuse.jpg');
-    const wallNor = bLoader.load('./assets/textures/brick_nor_gl.jpg');
-    [wallTex, wallNor].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); });
+    const wallTex = bLoader.load('./assets/textures/plaster_diffuse.jpg');
+    const wallNor = bLoader.load('./assets/textures/plaster_nor_gl.jpg');
+    [wallTex, wallNor].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); });
     wallTex.colorSpace = THREE.SRGBColorSpace;
 
     if (wallGeoms.length > 0) {
+      // Paint clean Art-Deco Vice City Kashmir pastel tints across building facades!
+      const pastels = [
+        new THREE.Color(0xf4d5c2), new THREE.Color(0xf2a7ba),
+        new THREE.Color(0xa6dfd6), new THREE.Color(0xf5dc9a), new THREE.Color(0xe6ccb2),
+      ];
+      wallGeoms.forEach((wg, idx) => {
+        const cnt = wg.attributes.position.count;
+        const cols = new Float32Array(cnt * 3);
+        const c = pastels[idx % pastels.length];
+        for (let i = 0; i < cnt; i++) { cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b; }
+        wg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      });
       const m = mergeGeometries(wallGeoms, false);
       if (m) {
-        const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, normalMap: wallNor, roughness: 0.82 });
+        const wallMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: wallTex, normalMap: wallNor, roughness: 0.78 });
         applyWindowParallaxGlowShader(wallMat, this.kShaders.uWindowGlow);
         const mesh = new THREE.Mesh(m, wallMat);
         mesh.castShadow = true; mesh.receiveShadow = true;
@@ -560,55 +658,58 @@ export class WorldBuilder {
         ctx.fillText(ur, 18, y0 + 78);
       });
     }, 512, 512, 1);
-    this.signMat = new THREE.MeshStandardMaterial({ map: signTex, emissive: 0xf3e8d2, emissiveMap: signTex, emissiveIntensity: 0.28 });
+    this.signMat = new THREE.MeshStandardMaterial({ map: signTex, emissive: 0xffc6e8, emissiveMap: signTex, emissiveIntensity: 0.75 });
     if (signGeoms.length > 0) {
       const sm = mergeGeometries(signGeoms, false);
       if (sm) this.scene.add(new THREE.Mesh(sm, this.signMat));
     }
     if (neonFrameGeoms.length > 0) {
       const nfm = mergeGeometries(neonFrameGeoms, false);
-      if (nfm) this.scene.add(new THREE.Mesh(nfm, new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.72 })));
+      if (nfm) this.scene.add(new THREE.Mesh(nfm, new THREE.MeshStandardMaterial({ color: 0xff4fd8, emissive: 0xff4fd8, emissiveIntensity: 1.8 })));
     }
   }
 
   private buildLandmarks() {
-    // Ghanta Ghar Clock Tower at Lal Chowk (Sandstone base, wood eaves balcony, 4 glowing clock dials, green pagoda spire)
+    // Rebuilt Architectural Ghanta Ghar (Sandstone step plinth, cream arched shaft, readable street-height illuminated clock dials, teak balcony, green spire)
     const gh = this.map.pois.find(p => p.id === 'ghanta_ghar') || { x: 0, z: 260 };
     const tower = new THREE.Group();
     tower.position.set(gh.x, 0, gh.z);
-    const stone = new THREE.MeshStandardMaterial({ color: 0x7c6f64, roughness: 0.85 });
-    const plinthMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 });
-    const cream = new THREE.MeshStandardMaterial({ color: 0xf1ece1, roughness: 0.65 });
-    const timber = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78 });
-    const stepPlinth = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.65, 10.6), plinthMat);
-    stepPlinth.position.y = 0.32;
-    const base = new THREE.Mesh(new THREE.BoxGeometry(7.4, 3.2, 7.4), stone);
-    base.position.y = 1.75;
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(5.0, 15.6, 5.0), cream);
-    shaft.position.y = 11.0;
-    const balcony = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.55, 6.4), timber);
-    balcony.position.y = 14.6;
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(4.5, 5.4, 4), new THREE.MeshStandardMaterial({ color: 0x1e6b4a, metalness: 0.45, roughness: 0.4 }));
+    const stone = new THREE.MeshStandardMaterial({ color: 0x9c6b53, roughness: 0.82 });
+    const plinthMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.88 });
+    const cream = new THREE.MeshStandardMaterial({ color: 0xf7efe2, roughness: 0.62 });
+    const timber = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.76 });
+    const neonTrim = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xff9f43, emissiveIntensity: 1.4 });
+    const stepPlinth = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.8, 0.7, 8), plinthMat);
+    stepPlinth.position.y = 0.35;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.0, 6.8), stone);
+    base.position.y = 2.0;
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(4.6, 8.6, 4.6), cream);
+    shaft.position.y = 7.6;
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.4, 5.6), neonTrim);
+    cornice.position.y = 6.2;
+    const balcony = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.65, 6.0), timber);
+    balcony.position.y = 11.4;
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(4.2, 4.8, 4), new THREE.MeshStandardMaterial({ color: 0x1e6b4a, metalness: 0.42, roughness: 0.38 }));
     spire.rotation.y = Math.PI / 4;
-    spire.position.y = 21.5;
+    spire.position.y = 14.2;
 
     const clockTex = this.makeCanvasTex((ctx, w, h) => {
-      ctx.fillStyle = '#faf5e8'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#fff9eb'; ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#3f2e21'; ctx.lineWidth = 14;
       ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.42, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = '#111827'; ctx.lineWidth = 8;
       ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.lineTo(w / 2, h * 0.22); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.lineTo(w * 0.72, h / 2); ctx.stroke();
     }, 256, 256, 1);
-    const clockMat = new THREE.MeshStandardMaterial({ map: clockTex, emissive: 0xfff3d1, emissiveIntensity: 0.65 });
+    const clockMat = new THREE.MeshStandardMaterial({ map: clockTex, emissive: 0xfff3d1, emissiveIntensity: 0.9 });
     for (let s = 0; s < 4; s++) {
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), clockMat);
-      f.position.y = 17.0;
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.8), clockMat);
+      f.position.y = 9.0; // Framed clearly right above street level!
       const a = (s * Math.PI) / 2;
-      f.position.x = Math.sin(a) * 2.58; f.position.z = Math.cos(a) * 2.58; f.rotation.y = a;
+      f.position.x = Math.sin(a) * 2.38; f.position.z = Math.cos(a) * 2.38; f.rotation.y = a;
       tower.add(f);
     }
-    tower.add(stepPlinth, base, shaft, balcony, spire);
+    tower.add(stepPlinth, base, cornice, shaft, balcony, spire);
     this.scene.add(tower);
 
     // Sculpted Timber Zero Bridge over Jhelum River
@@ -885,27 +986,29 @@ export class WorldBuilder {
   }
 
   private applyTimeAndWeather() {
-    const t = this.weatherMode === 'golden' ? 17.6 : this.timeOfDay;
+    const t = this.weatherMode === 'golden' ? 17.65 : this.timeOfDay;
     const sunAngle = ((t - 6) / 12) * Math.PI;
-    const isDay = t >= 6 && t <= 18.8;
-    const elev = Math.max(0.15, Math.sin(sunAngle));
-    this.sunLight.position.set(Math.cos(sunAngle) * 700, elev * 750, 420);
+    const isDay = t >= 6 && t <= 19.0;
+    const elev = Math.max(0.14, Math.sin(sunAngle));
+    this.sunLight.position.set(Math.cos(sunAngle) * 700, elev * 750, -520);
+    this.kShaders.uSunDir.value.copy(this.sunLight.position).normalize();
 
     let skyHex = 0x7cb7e8;
     let waterReflectionHex = 0x56bce8;
+    const isSunset = t >= 16.4 || t <= 7.6 || this.weatherMode === 'golden';
     if (!isDay) {
       skyHex = 0x091124;
       waterReflectionHex = 0x1e3a5f;
-      this.sunLight.intensity = 0.35;
+      this.sunLight.intensity = 0.42;
       this.sunLight.color.setHex(0x8aa8d6);
-      this.ambientLight.intensity = this.pddBlackout ? 0.16 : 0.34;
-    } else if (t > 16.5 || t < 7.5 || this.weatherMode === 'golden') {
-      // Vice City Neon-Chinar Sunset sky palette with golden-teal water
-      skyHex = 0xd98a5f;
-      waterReflectionHex = 0xe6a168;
-      this.sunLight.intensity = 2.0;
-      this.sunLight.color.setHex(0xffb56b);
-      this.ambientLight.intensity = 0.58;
+      this.ambientLight.intensity = this.pddBlackout ? 0.16 : 0.36;
+    } else if (isSunset) {
+      // Signature GTA: Vice City warm peach-pink-violet sunset palette
+      skyHex = 0xd9737a;
+      waterReflectionHex = 0xf08c78;
+      this.sunLight.intensity = 2.25;
+      this.sunLight.color.setHex(0xffae63);
+      this.ambientLight.intensity = 0.62;
     } else {
       this.sunLight.intensity = 2.15;
       this.sunLight.color.setHex(0xfff4de);
@@ -915,13 +1018,12 @@ export class WorldBuilder {
     if (this.weatherMode === 'rain') { skyHex = 0x475569; waterReflectionHex = 0x64748b; }
     if (this.weatherMode === 'snow') { skyHex = 0xb8c8d8; waterReflectionHex = 0x94b8d0; }
 
-    if (!this.envTexture || !isDay || this.weatherMode !== 'clear') {
-      this.scene.background = new THREE.Color(skyHex);
-    } else {
-      this.scene.background = this.envTexture;
+    if (this.skyDomeMat) {
+      this.skyDomeMat.uniforms.uSunsetAmount.value = isSunset ? 1.0 : 0.15;
+      this.skyDomeMat.uniforms.uNightAmount.value = !isDay ? 1.0 : 0.0;
     }
     (this.scene.fog as THREE.FogExp2).color.setHex(skyHex);
-    (this.scene.fog as THREE.FogExp2).density = this.weatherMode === 'rain' || this.weatherMode === 'snow' ? 0.00085 : 0.00038;
+    (this.scene.fog as THREE.FogExp2).density = this.weatherMode === 'rain' || this.weatherMode === 'snow' ? 0.00075 : 0.00028;
     this.waterMaterial?.uniforms.uSkyColor.value.setHex(waterReflectionHex);
     this.kShaders.uSkyColor.value.setHex(waterReflectionHex);
     this.kShaders.uSnowAmount.value = (this.weatherMode === 'snow' || this.seasonMode === 'winter') ? 0.92 : this.seasonMode === 'spring' ? 0.14 : 0.28;

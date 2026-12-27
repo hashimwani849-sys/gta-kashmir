@@ -114,7 +114,12 @@ function makeContactShadow(w: number, len: number): THREE.Mesh {
 }
 
 export class VehicleFactory {
-  constructor(private ferrariGltf: GLTF | null = null) {}
+  constructor(
+    private ferrariGltf: GLTF | null = null,
+    private motoGltf: GLTF | null = null,
+    private truckYellowGltf: GLTF | null = null,
+    private truckGreenGltf: GLTF | null = null
+  ) {}
 
   public build(kind: VehicleKind, colorHex: number, plateText = 'JK-01 T 4921'): BuiltVehicleMeshes {
     const group = new THREE.Group();
@@ -360,30 +365,38 @@ export class VehicleFactory {
     }
 
     if (kind === 'splendor') {
-      // Sculpted Kashmir Hero Splendor commuter bike (teardrop tank, contoured seat, twin shocks, fork & muffler)
+      if (this.motoGltf) {
+        const mc = this.motoGltf.scene.clone(true);
+        mc.scale.setScalar(2.6);
+        mc.position.y = 0.78;
+        mc.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            const m = obj as THREE.Mesh;
+            const mat = (Array.isArray(m.material) ? m.material[0] : m.material)?.clone() as THREE.MeshStandardMaterial | undefined;
+            if (mat && mat.color) {
+              mat.color.lerp(new THREE.Color(colorHex), 0.35);
+              mat.roughness = 0.25;
+              mat.metalness = 0.35;
+              m.material = mat;
+            }
+          }
+        });
+        bodyPivot.add(mc);
+        const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.15, 8), chromeMat);
+        exhaust.rotation.x = Math.PI / 2;
+        exhaust.position.set(0.22, 0.36, -0.35);
+        bodyPivot.add(exhaust);
+        group.add(makeContactShadow(1.0, 2.2));
+        return { group, bodyPivot, wheels, brakeMat, paintMat, isBoat: false, isHeli: false };
+      }
+      // Fallback sculpted bike
       const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.42, 6, 10), paintMat);
       tank.rotation.x = Math.PI / 2;
       tank.position.set(0, 0.88, 0.18);
       const seat = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.56, 6, 10), trimMat);
       seat.rotation.x = Math.PI / 2;
       seat.position.set(0, 0.77, -0.38);
-      const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.3, 10), paintMat);
-      cowl.rotation.x = -0.35;
-      cowl.position.set(0, 1.0, 0.62);
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.13, 0.08), headMat);
-      hl.position.set(0, 0.99, 0.76);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.06), brakeMat);
-      tl.position.set(0, 0.78, -0.84);
-      const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.3, 8), chromeMat);
-      exhaust.rotation.x = Math.PI / 2;
-      exhaust.position.set(0.2, 0.38, -0.35);
-      for (const fx of [-0.11, 0.11]) {
-        const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.68, 6), chromeMat);
-        fork.rotation.x = -0.28;
-        fork.position.set(fx, 0.66, 0.62);
-        bodyPivot.add(fork);
-      }
-      bodyPivot.add(tank, seat, cowl, hl, tl, exhaust);
+      bodyPivot.add(tank, seat);
       for (const wz of [0.74, -0.74]) {
         const w = makeWheelMesh(0.33, 0.13);
         w.position.set(0, 0.33, wz);
@@ -488,6 +501,34 @@ export class VehicleFactory {
       }
       group.add(makeContactShadow(1.8, 3.8));
       return { group, bodyPivot, wheels, brakeMat, paintMat, isBoat: false, isHeli: false };
+    }
+
+    if ((kind === 'armored' || kind === 'swat') && (this.truckYellowGltf || this.truckGreenGltf)) {
+      const baseGltf = kind === 'armored' ? (this.truckYellowGltf || this.truckGreenGltf)! : (this.truckGreenGltf || this.truckYellowGltf)!;
+      const tc = baseGltf.scene.clone(true);
+      tc.scale.setScalar(2.65);
+      tc.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const m = obj as THREE.Mesh;
+          const mat = (Array.isArray(m.material) ? m.material[0] : m.material)?.clone() as THREE.MeshStandardMaterial | undefined;
+          if (mat && mat.color) {
+            mat.color.lerp(new THREE.Color(kind === 'swat' ? 0x0f172a : 0x334155), 0.55);
+            mat.roughness = 0.28;
+            mat.metalness = 0.35;
+            m.material = mat;
+          }
+        }
+      });
+      bodyPivot.add(tc);
+      if (kind === 'swat') {
+        lightbarRed = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.28), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.4 }));
+        lightbarRed.position.set(-0.3, 2.18, 0.25);
+        lightbarBlue = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.28), new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x3b82f6, emissiveIntensity: 1.4 }));
+        lightbarBlue.position.set(0.3, 2.18, 0.25);
+        bodyPivot.add(lightbarRed, lightbarBlue);
+      }
+      group.add(makeContactShadow(2.4, 5.1));
+      return { group, bodyPivot, wheels, lightbarRed, lightbarBlue, brakeMat, paintMat, isBoat: false, isHeli: false };
     }
 
     // Sculpted SUV / Tata Sumo / Sedan / Hatchback / Police / SWAT / Armored Van
@@ -596,15 +637,26 @@ export class VehicleFactory {
       bodyPivot.add(bar, lightbarRed, lightbarBlue);
     }
 
-    // 4 Wheel arches + rotating rubber tires
+    // 4 Wheel arches + chrome side beltline trim + rotating rubber tires
     const wz = len * 0.33;
     const wx = wid * 0.52;
     const wRad = isTall ? 0.43 : 0.36;
+    const archGeo = new THREE.TorusGeometry(wRad + 0.08, 0.065, 8, 14, Math.PI);
     for (const [x, z] of [[-wx, wz], [wx, wz], [-wx, -wz], [wx, -wz]]) {
       const w = makeWheelMesh(wRad, 0.28);
       w.position.set(x, wRad, z);
       group.add(w);
       wheels.push(w);
+
+      const flare = new THREE.Mesh(archGeo, trimMat);
+      flare.rotation.y = Math.PI / 2;
+      flare.position.set(x > 0 ? wid * 0.49 : -wid * 0.49, wRad, z);
+      bodyPivot.add(flare);
+    }
+    for (const sx of [-wid * 0.535, wid * 0.535]) {
+      const chromeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, len * 0.78), chromeMat);
+      chromeStrip.position.set(sx, 0.68, 0);
+      bodyPivot.add(chromeStrip);
     }
 
     const neon = new THREE.Mesh(

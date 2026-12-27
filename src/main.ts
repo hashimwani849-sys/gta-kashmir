@@ -21,7 +21,7 @@ import { ParticleEffects } from './vfx/ParticleEffects';
 import { PickupsAndProperties } from './world/PickupsAndProperties';
 import { SrinagarLandmarks } from './world/SrinagarLandmarks';
 
-const SAVE_KEY = 'gta_kashmir_complete_save_v1';
+const SAVE_KEY = 'gta_kashmir_vice_save_v2';
 
 function loadSave(): SaveState {
   try {
@@ -33,7 +33,7 @@ function loadSave(): SaveState {
     cash: 5000, protagonist: 'ayaan', missionIndex: 0, completedMissions: [],
     endingChosen: null, grapplerUnlocked: false, propertiesOwned: [], stuntsLanded: 0,
     maxStarsSurvived: 0, totalPlaySec: 0, quality: isMobile ? 'mobile' : 'medium',
-    weather: 'clear', season: 'autumn', timeOfDay: 15.2, touchControls: isMobile, englishSlangMeanings: true,
+    weather: 'golden', season: 'autumn', timeOfDay: 17.65, touchControls: isMobile, englishSlangMeanings: true,
     customPlate: 'JK-01 T 4921', sumoColor: 0xf8fafc, sumoNeon: false, stocks: { CHINAR: 0, JHELUM_TECH: 0 },
   };
 }
