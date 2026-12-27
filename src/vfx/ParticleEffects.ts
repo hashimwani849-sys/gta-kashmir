@@ -60,18 +60,57 @@ export class ParticleEffects {
     return m;
   }
 
-  public spawnDriftSmokeAndSkid(x: number, y: number, z: number, yaw: number) {
-    const s = this.skids[this.skidIdx % this.skids.length];
-    this.skidIdx++;
-    s.position.set(x, y + 0.22, z);
-    s.rotation.set(-Math.PI / 2, 0, yaw);
-    s.visible = true;
+  private glassGeo = new THREE.TetrahedronGeometry(0.11, 0);
+  private glassMat = new THREE.MeshStandardMaterial({
+    color: 0xdbeafe, emissive: 0x38bdf8, emissiveIntensity: 0.25,
+    transparent: true, opacity: 0.8, roughness: 0.1, metalness: 0.4,
+  });
+  private splashMat = new THREE.MeshBasicMaterial({
+    color: 0xe0f2fe, transparent: true, opacity: 0.68, side: THREE.DoubleSide,
+  });
 
-    const p = this.takeMesh(this.smokeGeo, this.smokeMat);
-    if (p) {
-      p.position.set(x + (Math.random() - 0.5) * 0.6, y + 0.35, z + (Math.random() - 0.5) * 0.6);
-      this.active.push({ mesh: p, vel: new THREE.Vector3((Math.random() - 0.5) * 1.4, 1.3, (Math.random() - 0.5) * 1.4), life: 0.45, maxLife: 0.45, grow: 2.2 });
+  public spawnDriftSmokeAndSkid(x: number, y: number, z: number, yaw: number) {
+    const rx = Math.cos(yaw) * 0.72;
+    const rz = -Math.sin(yaw) * 0.72;
+    for (const side of [-1, 1]) {
+      const s = this.skids[this.skidIdx % this.skids.length];
+      this.skidIdx++;
+      s.position.set(x + rx * side, y + 0.08, z + rz * side);
+      s.rotation.set(-Math.PI / 2, 0, yaw);
+      s.visible = true;
+
+      const p = this.takeMesh(this.smokeGeo, this.smokeMat);
+      if (p) {
+        p.position.set(x + rx * side + (Math.random() - 0.5) * 0.35, y + 0.28, z + rz * side + (Math.random() - 0.5) * 0.35);
+        this.active.push({ mesh: p, vel: new THREE.Vector3((Math.random() - 0.5) * 1.4, 1.4, (Math.random() - 0.5) * 1.4), life: 0.48, maxLife: 0.48, grow: 2.4 });
+      }
     }
+  }
+
+  public spawnGlassShatter(x: number, y: number, z: number, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const m = this.takeMesh(this.glassGeo, this.glassMat);
+      if (!m) break;
+      m.position.set(x + (Math.random() - 0.5) * 0.6, y, z + (Math.random() - 0.5) * 0.6);
+      m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      this.active.push({
+        mesh: m,
+        vel: new THREE.Vector3((Math.random() - 0.5) * 9, 2.5 + Math.random() * 4.5, (Math.random() - 0.5) * 9),
+        life: 0.45,
+        maxLife: 0.45,
+        grow: -0.25,
+      });
+    }
+  }
+
+  public spawnWaterSplash(x: number, y: number, z: number) {
+    const ring = this.takeMesh(this.ringGeo, this.splashMat);
+    if (ring) {
+      ring.rotation.set(-Math.PI / 2, 0, 0);
+      ring.position.set(x, y + 0.14, z);
+      this.active.push({ mesh: ring, vel: new THREE.Vector3(0, 0.25, 0), life: 0.42, maxLife: 0.42, grow: 5.5 });
+    }
+    this.spawnGlassShatter(x, y + 0.4, z, 4);
   }
 
   public spawnSparks(x: number, y: number, z: number, count = 6) {

@@ -12,15 +12,17 @@ export interface FaceIdentity {
   isFemale: boolean;
 }
 
+export type HumanAnimState = 'idle' | 'walk' | 'run' | 'crouch' | 'aim' | 'shoot';
+
 export interface RiggedHumanInstance {
   group: THREE.Group;
   mixer: THREE.AnimationMixer;
   actions: Record<'idle' | 'walk' | 'run', THREE.AnimationAction | null>;
-  currentAnim: 'idle' | 'walk' | 'run';
+  currentAnim: HumanAnimState;
   eyelids: THREE.Mesh[];
   jawMesh: THREE.Mesh;
   pheran: PheranRigAttachment;
-  setAnim: (anim: 'idle' | 'walk' | 'run') => void;
+  setAnim: (anim: HumanAnimState) => void;
   updateVisuals: (dt: number, elapsed: number, speaking: boolean, winterMode: boolean) => void;
 }
 
@@ -280,21 +282,32 @@ export class KashmiriHumanFactory {
     const pStyle = { ...randomPheranStyle(seed), ...customStyle, isFemale: identity.isFemale };
     const pheran = attachKashmiriPheran(group, pStyle);
 
-    let currentAnim: 'idle' | 'walk' | 'run' = 'idle';
-    const setAnim = (next: 'idle' | 'walk' | 'run') => {
+    let currentAnim: HumanAnimState = 'idle';
+    let activeClipKey: 'idle' | 'walk' | 'run' = 'idle';
+    const setAnim = (next: HumanAnimState) => {
       if (next === currentAnim) return;
-      const prevAct = actions[currentAnim];
-      const nextAct = actions[next] || actions.idle;
-      if (nextAct && prevAct !== nextAct) {
-        nextAct.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
-        if (prevAct) prevAct.crossFadeTo(nextAct, 0.22, true);
-      }
       currentAnim = next;
+      const mapped: 'idle' | 'walk' | 'run' = next === 'walk' || next === 'run' ? next : 'idle';
+      if (mapped !== activeClipKey) {
+        const prevAct = actions[activeClipKey];
+        const nextAct = actions[mapped] || actions.idle;
+        if (nextAct && prevAct !== nextAct) {
+          nextAct.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+          if (prevAct) prevAct.crossFadeTo(nextAct, 0.2, true);
+        }
+        activeClipKey = mapped;
+      }
     };
 
     let blinkTimer = 1.5 + (seed % 5) * 0.6;
     const updateVisuals = (dt: number, elapsed: number, speaking: boolean, winterMode: boolean) => {
       mixer.update(dt);
+      const isCrouch = currentAnim === 'crouch';
+      const isAim = currentAnim === 'aim' || currentAnim === 'shoot';
+      const targetScaleY = isCrouch ? 0.78 : 1.0;
+      group.scale.y += (targetScaleY - group.scale.y) * Math.min(1, dt * 12);
+      headGroup.rotation.x = currentAnim === 'shoot' ? -0.14 : isAim ? -0.05 : Math.sin(elapsed * 1.4 + seed) * 0.04;
+
       // Hem sway synced to movement state
       const swayAmp = currentAnim === 'run' ? 0.14 : currentAnim === 'walk' ? 0.07 : 0.015;
       pheran.hemMesh.rotation.x = Math.sin(elapsed * (currentAnim === 'run' ? 12 : 6.5)) * swayAmp;

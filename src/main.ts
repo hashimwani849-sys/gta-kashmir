@@ -15,6 +15,7 @@ import { CampaignManager } from './missions/CampaignManager';
 import { KashmirMemesEngine } from './kashmir/KashmiriMemes';
 import { KashmirWorldEvents } from './kashmir/KashmirWorldEvents';
 import { HudAndMenus } from './ui/HudAndMenus';
+import { CinematicCamera } from './ui/CinematicCamera';
 import { OpeningSequence } from './ui/OpeningSequence';
 import { ParticleEffects } from './vfx/ParticleEffects';
 import { PickupsAndProperties } from './world/PickupsAndProperties';
@@ -70,7 +71,7 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.3, 4200);
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
   composer.addPass(new RenderPass(scene, camera));
-  const bloomPass = new EffectPass(camera, new BloomEffect({ luminanceThreshold: 0.9, intensity: 0.42 }));
+  const bloomPass = new EffectPass(camera, new BloomEffect({ luminanceThreshold: 0.84, mipmapBlur: true, intensity: 0.52 }));
   composer.addPass(bloomPass);
 
   const audio = new AudioEngine();
@@ -118,12 +119,17 @@ async function boot() {
     }
   );
   player.grapplerUnlocked = save.grapplerUnlocked;
+  let hitstopTimer = 0;
   player.onMuzzleFlash = (p) => vfx.spawnMuzzleFlash(p.x, p.y, p.z);
+  player.onHitstop = (s) => { hitstopTimer = Math.max(hitstopTimer, s); };
+  player.onSkySwitchStep = () => opening.playDropStepAudio();
+  vehicles.onHitstop = (s) => { hitstopTimer = Math.max(hitstopTimer, s); };
   vehicles.onImpactShake = (amt) => { player.trauma = Math.min(0.65, player.trauma + amt); };
   vehicles.onStuntBonus = (amt) => {
     save.cash += amt;
     save.stuntsLanded++;
     persist();
+    traffic.recordStuntNear(player.pos.x, player.pos.z);
     hud.showSlangToast(`★ UNIQUE STUNT BONUS +₹${amt.toLocaleString()}!`);
   };
 
@@ -172,6 +178,18 @@ async function boot() {
     () => {}, applyQuality, executeCheat, buyNearestProp
   );
   hudRef = hud;
+  const cinematic = new CinematicCamera();
+  campaign.onCutsceneStart = (shot) => {
+    const ground = world.sampleTerrainHeight(player.pos.x, player.pos.z);
+    hud.setLetterbox(true);
+    cinematic.start({
+      focus: new THREE.Vector3(player.pos.x, ground + 1.4, player.pos.z),
+      startPos: new THREE.Vector3(player.pos.x - 10, ground + 4.8, player.pos.z + 12),
+      endPos: new THREE.Vector3(player.pos.x + 8, ground + 3.2, player.pos.z + 9),
+      duration: shot.duration,
+      subtitle: shot.subtitle,
+    }, () => hud.setLetterbox(false));
+  };
   player.onEnterVehicle = () => hud.showRadioToast(audio.cycleRadio(false));
   opening.setProgress(100, 'Loading Story Mode...');
 
@@ -200,6 +218,7 @@ async function boot() {
 
   window.addEventListener('keydown', (e) => {
     if (hud.isTitleOpen) return;
+    if (cinematic.active && (e.code === 'Space' || e.code === 'Enter')) { cinematic.skip(); return; }
     if (e.code === 'Escape' || e.code === 'KeyM') { hud.setPaused(!hud.isPaused); return; }
     if (e.code === 'KeyP') { hud.togglePhone(); return; }
     if (e.code === 'Tab') { e.preventDefault(); hud.toggleWeaponWheel(); return; }
@@ -254,9 +273,13 @@ async function boot() {
     setRenderPaused(paused: boolean) { qaRenderPaused = paused; },
     jumpToOpeningSlide(idx: number) { opening.jumpToSlidesForQA(idx); },
     dropIntoLalChowk() {
+      cinematic.skip();
+      hud.setLetterbox(false);
       opening.triggerPlay('new', true);
       pendingPlayMode = null;
       beginGameplay('new', true);
+      cinematic.skip();
+      hud.setLetterbox(false);
       skyDropActive = false;
       player.activeVehicle = null;
       if (player.activeRig) player.activeRig.group.visible = true;
@@ -269,6 +292,16 @@ async function boot() {
       const sumo = vehicles.vehicles.find(v => v.kind === 'sumo');
       if (sumo) sumo.pos.set(gh.x + 18, 0.2, gh.z + 12);
       player.update(0.016, performance.now() / 1000, camera, false);
+    },
+    openWeaponWheel() { hud.toggleWeaponWheel(true); },
+    closeWeaponWheel() { hud.toggleWeaponWheel(false); },
+    triggerWantedChase() {
+      wanted.addCrime(4);
+      wanted.update(0.016, performance.now() / 1000, player, true, m => hud.showSlangToast(m), () => {}, () => {});
+    },
+    testCharacterSwitch() {
+      player.switchProtagonist('zaid');
+      player.update(0.18, performance.now() / 1000, camera, false);
     },
     spawnAmbassadorAndSumo() {
       skyDropActive = false;
@@ -324,7 +357,8 @@ async function boot() {
     const rawDt = Math.min(0.05, (now - prev) / 1000);
     prev = now;
     if (rawDt > 0) fps = fps * 0.9 + (1 / rawDt) * 0.1;
-    const timeScale = hud.isWheelOpen ? 0.25 : player.specialActive ? 0.45 : 1.0;
+    if (hitstopTimer > 0) hitstopTimer = Math.max(0, hitstopTimer - rawDt);
+    const timeScale = hitstopTimer > 0 ? 0.02 : hud.isWheelOpen ? 0.25 : player.specialActive ? 0.45 : 1.0;
     const dt = rawDt * timeScale;
     const elapsed = now / 1000;
     const winterMode = save.weather === 'snow';
@@ -354,6 +388,10 @@ async function boot() {
       camera.position.set(player.pos.x, alt, player.pos.z + Math.max(5.5, alt * 0.12));
       camera.lookAt(player.pos.x, player.pos.y + 1.5, player.pos.z);
       if (skyDropTimer >= 1.95) skyDropActive = false;
+    } else if (cinematic.active) {
+      cinematic.update(rawDt, camera);
+      world.update(dt, elapsed, player.pos);
+      hud.update(dt);
     } else if (campaign.campaignPhase === 'credits') {
       const a = elapsed * 0.18;
       camera.position.set(450 + Math.cos(a) * 650, 95, -150 + Math.sin(a) * 650);
@@ -401,7 +439,7 @@ async function boot() {
           : null
       );
       vehicles.updateIdleVehicles(elapsed, player.activeVehicle?.id ?? null, player.pos);
-      traffic.update(dt, elapsed, player.pos, winterMode);
+      traffic.update(dt, elapsed, player.pos, winterMode, save.weather === 'rain', player.activeVehicle?.speed ?? 0, m => hud.showSlangToast(m));
       world.update(dt, elapsed, player.pos);
       events.update(
         dt, elapsed, player.pos, player.activeVehicle !== null, winterMode, save.englishSlangMeanings,

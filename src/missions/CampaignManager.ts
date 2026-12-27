@@ -133,6 +133,7 @@ export class CampaignManager {
   public waypoint: [number, number] | null = null;
   public campaignPhase: 'title' | 'cutscene' | 'playing' | 'ending_choice' | 'credits' | 'freeroam' = 'title';
   public creditsTimer = 0;
+  public onCutsceneStart?: (shot: { subtitle: string; x: number; z: number; duration: number }) => void;
   private marker: THREE.Group;
 
   constructor(private scene: THREE.Scene, completedIds: string[], missionIndex: number) {
@@ -186,6 +187,9 @@ export class CampaignManager {
     if (st.triggerBlackout && !events.pddCutActive) events.triggerPddBlackout(() => {});
     if (st.requireSumoOverload && player.activeVehicle?.kind === 'sumo') {
       player.activeVehicle.passengers = st.requireSumoOverload;
+    }
+    if (this.stepIndex === 0 && this.onCutsceneStart) {
+      this.onCutsceneStart({ subtitle: st.subtitle, x: st.x, z: st.z, duration: 2.6 });
     }
   }
 

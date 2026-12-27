@@ -63,6 +63,19 @@ async function testViewport(browser, name, viewport, isMobile) {
   await wait(450);
   await shot(`${name}_lal_chowk_radio_vfx.png`);
 
+  await page.evaluate(() => window.__GTA_QA__?.openWeaponWheel());
+  await wait(400);
+  await shot(`${name}_weapon_wheel.png`);
+  await page.evaluate(() => window.__GTA_QA__?.closeWeaponWheel());
+
+  await page.evaluate(() => window.__GTA_QA__?.triggerWantedChase());
+  await wait(550);
+  await shot(`${name}_wanted_chase.png`);
+
+  await page.evaluate(() => window.__GTA_QA__?.testCharacterSwitch());
+  await wait(350);
+  await shot(`${name}_char_switch.png`);
+
   await page.evaluate(() => window.__GTA_QA__?.triggerFinaleCredits());
   await wait(550);
   await shot(`${name}_ending_credits.png`);

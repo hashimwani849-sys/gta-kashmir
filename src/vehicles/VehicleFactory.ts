@@ -11,6 +11,8 @@ export interface BuiltVehicleMeshes {
   lightbarBlue?: THREE.Mesh;
   brakeMat: THREE.MeshStandardMaterial;
   paintMat: THREE.MeshPhysicalMaterial;
+  headlightCones?: THREE.Mesh[];
+  glassMat?: THREE.MeshPhysicalMaterial;
   neonLight?: THREE.Mesh;
   plateMesh?: THREE.Mesh;
   isBoat: boolean;
@@ -71,9 +73,30 @@ function makeWheelMesh(radius = 0.42, width = 0.28): THREE.Mesh {
   return tire;
 }
 
-let sharedShadowMat: THREE.MeshBasicMaterial | null = null;
+const sharedShadowMat: { val: THREE.MeshBasicMaterial | null } = { val: null };
+const sharedConeGeo = new THREE.ConeGeometry(1.05, 8.2, 12, 1, true);
+sharedConeGeo.translate(0, -4.1, 0);
+sharedConeGeo.rotateX(Math.PI / 2); // Tip at origin pointing +Z forward
+const sharedConeMat = new THREE.MeshBasicMaterial({
+  color: 0xfef3c7,
+  transparent: true,
+  opacity: 0.13,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+});
+
+function makeHeadlightCones(xs: number[], y: number, z: number): THREE.Mesh[] {
+  return xs.map(x => {
+    const c = new THREE.Mesh(sharedConeGeo, sharedConeMat);
+    c.position.set(x, y, z);
+    c.visible = false;
+    return c;
+  });
+}
+
 function makeContactShadow(w: number, len: number): THREE.Mesh {
-  if (!sharedShadowMat) {
+  if (!sharedShadowMat.val) {
     const c = document.createElement('canvas');
     c.width = 64; c.height = 64;
     const ctx = c.getContext('2d')!;
@@ -82,9 +105,9 @@ function makeContactShadow(w: number, len: number): THREE.Mesh {
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
-    sharedShadowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+    sharedShadowMat.val = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
   }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len), sharedShadowMat);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len), sharedShadowMat.val);
   m.rotation.x = -Math.PI / 2;
   m.position.y = 0.04;
   return m;
@@ -255,8 +278,10 @@ export class VehicleFactory {
         group.add(w);
         wheels.push(w);
       }
+      const headlightCones = makeHeadlightCones([-0.66, 0.66], 0.82, 2.2);
+      headlightCones.forEach(c => bodyPivot.add(c));
       group.add(makeContactShadow(2.2, 4.6));
-      return { group, bodyPivot, wheels, brakeMat, paintMat, plateMesh, isBoat: false, isHeli: false };
+      return { group, bodyPivot, wheels, brakeMat, paintMat, headlightCones, glassMat, plateMesh, isBoat: false, isHeli: false };
     }
 
     if (kind === 'snowmobile') {
@@ -457,8 +482,10 @@ export class VehicleFactory {
     );
     neon.rotation.x = -Math.PI / 2;
     neon.position.y = 0.05;
+    const headlightCones = makeHeadlightCones([-0.68, 0.68], 0.78, len * 0.52);
+    headlightCones.forEach(c => bodyPivot.add(c));
     group.add(neon, makeContactShadow(wid + 0.5, len + 0.5));
 
-    return { group, bodyPivot, wheels, lightbarRed, lightbarBlue, brakeMat, paintMat, neonLight: neon, plateMesh, isBoat: false, isHeli: false };
+    return { group, bodyPivot, wheels, lightbarRed, lightbarBlue, brakeMat, paintMat, headlightCones, glassMat, neonLight: neon, plateMesh, isBoat: false, isHeli: false };
   }
 }

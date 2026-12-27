@@ -21,6 +21,9 @@ export interface Vehicle {
   passengers: number; // Tata Sumo overload passenger count (0..12) -> drives suspension sag!
   sirenOn: boolean;
   destroyed: boolean;
+  suspY: number;
+  suspVel: number;
+  slipVel: number;
 }
 
 export class VehicleManager {
@@ -36,6 +39,7 @@ export class VehicleManager {
   public vfx: ParticleEffects | null = null;
   public onImpactShake?: (amt: number) => void;
   public onStuntBonus?: (amt: number) => void;
+  public onHitstop?: (sec: number) => void;
 
   constructor(private scene: THREE.Scene, private world: WorldBuilder, private audio: AudioEngine) {
     this.scene.add(this.smokeGroup);
@@ -77,7 +81,7 @@ export class VehicleManager {
     const v: Vehicle = {
       id, kind, name, built, mesh: built.group, pos: built.group.position,
       yaw, speed: 0, vertSpeed: 0, steer: 0, hp: 100, passengers: kind === 'sumo' ? 2 : 1,
-      sirenOn: false, destroyed: false,
+      sirenOn: false, destroyed: false, suspY: 0, suspVel: 0, slipVel: 0,
     };
     this.vehicles.push(v);
     return v;
@@ -126,11 +130,16 @@ export class VehicleManager {
 
     v.steer += (steerInput * 0.72 - v.steer) * Math.min(1, dt * 8);
     const turnScale = isHeli ? 1.5 : (v.speed / (v.kind === 'cruiser' || v.kind === 'superbike' ? 6.2 : 8.8));
-    v.yaw -= turnScale * v.steer * (handbrake ? 1.55 : 1.0) * dt;
+    v.yaw -= turnScale * v.steer * (handbrake ? 1.65 : 1.0) * dt;
+
+    // Lateral drift slip physics when handbraking fast
+    const targetSlip = handbrake && Math.abs(v.speed) > 9 ? -v.steer * v.speed * 0.28 : 0;
+    v.slipVel += (targetSlip - v.slipVel) * Math.min(1, dt * 6);
 
     const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
-    const nx = v.pos.x + fx * v.speed * dt;
-    const nz = v.pos.z + fz * v.speed * dt;
+    const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+    const nx = v.pos.x + (fx * v.speed + rx * v.slipVel) * dt;
+    const nz = v.pos.z + (fz * v.speed + rz * v.slipVel) * dt;
 
     if (isHeli) {
       v.pos.x = Math.max(-2500, Math.min(2500, nx));
@@ -153,10 +162,13 @@ export class VehicleManager {
       }
       if (collided) {
         if (Math.abs(v.speed) > 9) {
-          v.hp = Math.max(0, v.hp - Math.abs(v.speed) * 0.6);
+          v.hp = Math.max(0, v.hp - Math.abs(v.speed) * 0.65);
+          v.suspVel -= 1.8;
           this.audio.playCrash();
-          this.vfx?.spawnSparks(v.pos.x + fx * 1.8, v.pos.y + 0.8, v.pos.z + fz * 1.8, 7);
-          this.onImpactShake?.(0.35);
+          this.vfx?.spawnSparks(v.pos.x + fx * 1.8, v.pos.y + 0.8, v.pos.z + fz * 1.8, 8);
+          this.vfx?.spawnGlassShatter(v.pos.x + fx * 1.1, v.pos.y + 1.35, v.pos.z + fz * 1.1, 7);
+          this.onImpactShake?.(0.42);
+          if (Math.abs(v.speed) > 18) this.onHitstop?.(0.042);
         }
         v.speed = -v.speed * 0.3;
       } else {
@@ -187,23 +199,48 @@ export class VehicleManager {
           window.setTimeout(() => this.smokeGroup.remove(w), 420);
         }
       } else {
+        const prevY = v.pos.y;
         const th = this.world.sampleTerrainHeight(v.pos.x, v.pos.z);
         if (v.pos.y > th + 0.1 || v.vertSpeed > 0.2) {
           v.vertSpeed -= 20 * dt;
           v.pos.y += v.vertSpeed * dt;
-          if (v.pos.y <= th) { v.pos.y = th; v.vertSpeed = 0; }
+          if (v.pos.y <= th) {
+            v.suspVel -= Math.min(2.6, Math.abs(v.vertSpeed) * 0.18);
+            v.pos.y = th;
+            v.vertSpeed = 0;
+          }
         } else {
+          v.suspVel += (th - prevY) * 14 * dt;
           v.pos.y = th;
         }
       }
 
-      // Live suspension sag & corner roll (noticeable on overloaded Tata Sumo!)
+      // Spring-damper suspension travel + terrain slope pitch + Tata Sumo 12-pax rear squat
+      v.suspVel += (-v.suspY * 85 - v.suspVel * 11) * dt;
+      v.suspY = Math.max(-0.18, Math.min(0.18, v.suspY + v.suspVel * dt));
+
+      const fH = isBoat ? 0 : this.world.sampleTerrainHeight(v.pos.x + fx * 1.5, v.pos.z + fz * 1.5);
+      const rH = isBoat ? 0 : this.world.sampleTerrainHeight(v.pos.x - fx * 1.5, v.pos.z - fz * 1.5);
+      const slopePitch = Math.max(-0.28, Math.min(0.28, Math.atan2(rH - fH, 3.0)));
       const sagY = v.kind === 'sumo' ? -Math.min(0.24, (v.passengers - 1) * 0.02) : 0;
-      v.built.bodyPivot.position.y = sagY;
-      v.built.bodyPivot.rotation.x = sagY * 0.45 - (throttle * 0.03); // Rear squats down when overloaded!
+      v.built.bodyPivot.position.y = sagY + v.suspY;
+      v.built.bodyPivot.rotation.x = slopePitch + sagY * 0.45 - throttle * 0.036;
       v.built.bodyPivot.rotation.z = v.kind === 'cruiser' || v.kind === 'superbike'
         ? v.steer * Math.min(0.45, Math.abs(v.speed) * 0.02)
-        : v.steer * (0.04 + overloadFactor * 0.18) * Math.min(1, Math.abs(v.speed) / 15);
+        : v.steer * (0.045 + overloadFactor * 0.2) * Math.min(1, Math.abs(v.speed) / 14);
+
+      if (v.kind === 'sumo' && v.passengers >= 10 && Math.abs(v.speed) > 13 && (handbrake || Math.abs(v.suspVel) > 0.45) && Math.random() < 0.35) {
+        this.vfx?.spawnSparks(v.pos.x - fx * 2.1, v.pos.y + 0.25, v.pos.z - fz * 2.1, 3);
+      }
+    }
+
+    if (v.built.headlightCones) {
+      const lightsOn = !pddBlackout || v.kind === 'police';
+      v.built.headlightCones.forEach(c => { c.visible = lightsOn && !v.destroyed; });
+    }
+    if (v.built.glassMat && v.hp < 55) {
+      v.built.glassMat.roughness = 0.52;
+      v.built.glassMat.opacity = 0.92;
     }
 
     v.mesh.rotation.y = v.yaw;

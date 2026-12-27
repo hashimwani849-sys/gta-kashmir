@@ -187,10 +187,10 @@ export class AudioEngine {
   public getRadioLabel(): string {
     const labels = [
       'Radio Off',
-      'Kash-Synth 98.3 FM • Santoor Fusion',
-      'Dal Lake Lo-Fi Sunset',
-      'Srinagar Hip-Hop 104.2',
-      'Retro Vice Koshur Classics',
+      'Santoor Classics FM • Dal Sunset (Abhay Rustum)',
+      'Downtown FM 98.3 • Lal Chowk Cypher (MC Kash)',
+      'Gulmarg Beats • Chillai Kalan Synth',
+      'Retro Koshur • Habba Khatoon Lo-Fi',
     ];
     return labels[this.radioStation] || labels[0];
   }
@@ -209,25 +209,40 @@ export class AudioEngine {
     const scales = [
       [],
       [293.66, 329.63, 392.0, 440.0, 523.25, 587.33],
-      [220.0, 261.63, 329.63, 349.23, 392.0],
       [110.0, 130.81, 146.83, 164.81, 196.0],
+      [220.0, 261.63, 329.63, 349.23, 392.0],
       [261.63, 311.13, 349.23, 392.0, 466.16],
     ];
     const scale = scales[this.radioStation];
     let step = 0;
     this.radioTimer = window.setInterval(() => {
       if (this.muted || !this.ctx || this.radioStation === 0) return;
+      const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      osc.type = this.radioStation === 3 ? 'sawtooth' : this.radioStation === 1 ? 'sine' : 'triangle';
+      osc.type = this.radioStation === 2 ? 'sawtooth' : this.radioStation === 1 ? 'triangle' : 'sine';
       osc.frequency.value = scale[(step * 3 + (step % 2)) % scale.length];
-      g.gain.setValueAtTime(0.028, this.ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0005, this.ctx.currentTime + 0.32);
+      g.gain.setValueAtTime(0.03, now);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.3);
       osc.connect(g).connect(this.ctx.destination);
-      osc.start();
-      osc.stop(this.ctx.currentTime + 0.34);
+      osc.start(now);
+      osc.stop(now + 0.32);
+
+      // Add subtle sub pulse on beat 0 & 2 for hip-hop / beats stations
+      if ((this.radioStation === 2 || this.radioStation === 3) && step % 2 === 0) {
+        const sub = this.ctx.createOscillator();
+        const sg = this.ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(115, now);
+        sub.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+        sg.gain.setValueAtTime(0.055, now);
+        sg.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        sub.connect(sg).connect(this.ctx.destination);
+        sub.start(now);
+        sub.stop(now + 0.16);
+      }
       step++;
-    }, this.radioStation === 2 ? 420 : 270);
+    }, this.radioStation === 4 ? 410 : 260);
     return label;
   }
 }

@@ -167,9 +167,34 @@ html, body {
 }
 .wheel-overlay {
   position: fixed; inset: 0; pointer-events: auto; z-index: 33;
-  background: rgba(6, 10, 18, 0.72); display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 9, 18, 0.56); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  display: flex; align-items: center; justify-content: center;
 }
-.wheel-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; max-width: 520px; }
+.wheel-panel { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.wheel-title { font-family: Impact, sans-serif; color: #22d3ee; font-size: 18px; letter-spacing: 1.5px; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+.wheel-ring {
+  position: relative; width: min(330px, 72vh); height: min(330px, 72vh); border-radius: 50%;
+  background: radial-gradient(circle, rgba(15,23,42,0.72) 28%, rgba(30,41,59,0.52) 70%, rgba(15,23,42,0.82) 100%);
+  border: 2px solid rgba(34, 211, 238, 0.48); box-shadow: 0 0 36px rgba(0,0,0,0.72);
+}
+.wheel-slot {
+  position: absolute; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 50%;
+  background: rgba(10, 15, 28, 0.86); border: 1.5px solid rgba(255,255,255,0.22);
+  color: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 9.5px; font-weight: 800; cursor: pointer;
+}
+.wheel-slot img { width: 22px; height: 22px; }
+.wheel-slot.active { border-color: #f59e0b; background: rgba(245, 158, 11, 0.25); box-shadow: 0 0 14px rgba(245,158,11,0.55); }
+.wheel-hub {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 124px; height: 124px; border-radius: 50%; background: rgba(6, 10, 20, 0.92);
+  border: 1.5px solid rgba(245,158,11,0.55); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 10px; text-align: center;
+}
+.wheel-stat { display: flex; align-items: center; gap: 5px; width: 100%; font-size: 9px; font-weight: 800; color: #cbd5e1; margin: 1px 0; }
+.wheel-stat div { flex: 1; height: 4px; background: rgba(255,255,255,0.14); border-radius: 2px; overflow: hidden; }
+.wheel-stat i { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #f59e0b); }
+.wheel-radio-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .status-overlay {
   position: fixed; inset: 0; pointer-events: auto; z-index: 45;
   background: rgba(8,10,14,0.82); backdrop-filter: grayscale(100%) blur(4px);

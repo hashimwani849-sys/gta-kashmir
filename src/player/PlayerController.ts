@@ -68,13 +68,17 @@ export class PlayerController {
   public aiming = false;
   public grapplerUnlocked = false;
 
-  // Satellite zoom transition state
+  // Satellite 3-step Sky-Zoom Character Switch state
   public switchBlend = 0;
-  private switchFromCam = new THREE.Vector3();
+  private switchOriginPos = new THREE.Vector3();
+  private switchPhaseSound = 0;
+  private shootingAnimTimer = 0;
   public trauma = 0;
   public lockTarget: THREE.Vector3 | null = null;
   public onEnterVehicle?: (v: Vehicle) => void;
   public onMuzzleFlash?: (pos: THREE.Vector3) => void;
+  public onSkySwitchStep?: () => void;
+  public onHitstop?: (sec: number) => void;
 
   private fireCooldown = 0;
   private tracerGroup = new THREE.Group();
@@ -124,13 +128,15 @@ export class PlayerController {
     const order: ProtagonistId[] = ['ayaan', 'zaid', 'tariq'];
     const target = next || order[(order.indexOf(this.protagonistId) + 1) % 3];
     if (target === this.protagonistId) return;
+    this.switchOriginPos.copy(this.pos);
     this.activeVehicle = null;
     if (this.activeRig) this.activeRig.group.visible = true;
     this.protagonistId = target;
     this.pos = this.positions[target];
     this.armor = target === 'tariq' ? 100 : 65;
-    this.switchFromCam.copy(this.pos).add(new THREE.Vector3(0, 140, 0));
     this.switchBlend = 1.0;
+    this.switchPhaseSound = 0;
+    this.onSkySwitchStep?.();
   }
 
   public toggleVehicle() {
@@ -199,6 +205,8 @@ export class PlayerController {
 
   public update(dt: number, elapsed: number, camera: THREE.PerspectiveCamera, winterMode: boolean) {
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
+    this.shootingAnimTimer = Math.max(0, this.shootingAnimTimer - dt);
+    this.crouching = this.keys.has('KeyZ') || this.keys.has('ControlLeft');
     if (this.specialActive) {
       this.specialEnergy = Math.max(0, this.specialEnergy - dt * 22);
       if (this.specialEnergy <= 0) this.specialActive = false;
@@ -310,15 +318,21 @@ export class PlayerController {
       this.parachuting = false;
     }
 
-    // Update all 3 protagonist rigs (idle on inactive ones, walk/run on active)
+    // Update all 3 protagonist rigs (animated crouch/aim/shoot/run/walk on active, live idle activity on others)
     for (const id of ['ayaan', 'zaid', 'tariq'] as ProtagonistId[]) {
       const r = this.rigs[id];
       if (!r) continue;
       if (id === this.protagonistId) {
         r.group.position.copy(this.pos);
         r.group.rotation.y = this.yaw;
-        r.setAnim(moving ? (sprinting ? 'run' : 'walk') : 'idle');
+        const anim =
+          this.shootingAnimTimer > 0 ? 'shoot' :
+          this.aiming ? 'aim' :
+          this.crouching ? 'crouch' :
+          moving ? (sprinting ? 'run' : 'walk') : 'idle';
+        r.setAnim(anim);
       } else {
+        r.group.rotation.y = Math.sin(elapsed * 0.4 + id.length) * 0.5;
         r.setAnim('idle');
       }
       r.updateVisuals(dt, elapsed, false, winterMode);
@@ -332,13 +346,33 @@ export class PlayerController {
     const shoulder = this.aiming ? 0.72 : 0.44;
     const targetCam = new THREE.Vector3(
       this.pos.x + Math.sin(this.camYaw) * camDist + Math.cos(this.camYaw) * shoulder,
-      Math.max(groundY + 0.85, this.pos.y + 1.85 + Math.sin(this.camPitch) * camDist * 0.72),
+      Math.max(groundY + 0.85, this.pos.y + (this.crouching ? 1.4 : 1.85) + Math.sin(this.camPitch) * camDist * 0.72),
       this.pos.z + Math.cos(this.camYaw) * camDist - Math.sin(this.camYaw) * shoulder
     );
 
     if (this.switchBlend > 0.01) {
-      this.switchBlend = Math.max(0, this.switchBlend - dt * 1.4);
-      camera.position.lerpVectors(targetCam, this.switchFromCam, this.switchBlend);
+      // Exact GTA V 3-step sky-zoom character switch (climb -> aerial pan across Srinagar -> 3-step drop)
+      this.switchBlend = Math.max(0, this.switchBlend - dt * 0.82);
+      const p = 1 - this.switchBlend;
+      const highOrigin = new THREE.Vector3(this.switchOriginPos.x, 195, this.switchOriginPos.z + 24);
+      const highTarget = new THREE.Vector3(this.pos.x, 195, this.pos.z + 24);
+      if (p < 0.32) {
+        const k = Math.floor((p / 0.32) * 3) / 3;
+        camera.position.lerpVectors(new THREE.Vector3(this.switchOriginPos.x, 5, this.switchOriginPos.z + 8), highOrigin, k);
+        camera.lookAt(this.switchOriginPos.x, 0, this.switchOriginPos.z);
+      } else if (p < 0.68) {
+        if (this.switchPhaseSound < 1) { this.switchPhaseSound = 1; this.onSkySwitchStep?.(); }
+        const t = (p - 0.32) / 0.36;
+        camera.position.lerpVectors(highOrigin, highTarget, t);
+        camera.lookAt(camera.position.x, 0, camera.position.z - 24);
+      } else {
+        if (this.switchPhaseSound < 2) { this.switchPhaseSound = 2; this.onSkySwitchStep?.(); }
+        const t = (p - 0.68) / 0.32;
+        const stepT = t < 0.33 ? 0.35 : t < 0.66 ? 0.72 : t;
+        camera.position.lerpVectors(highTarget, targetCam, stepT);
+        camera.lookAt(this.pos.x, this.pos.y + 1.5, this.pos.z);
+      }
+      return;
     } else {
       this.trauma = Math.max(0, this.trauma - dt * 2.2);
       camera.position.set(
@@ -349,7 +383,7 @@ export class PlayerController {
     }
     camera.lookAt(
       this.pos.x - Math.sin(this.camYaw) * 8,
-      this.pos.y + 1.5 - Math.sin(this.camPitch) * 3,
+      this.pos.y + (this.crouching ? 1.1 : 1.5) - Math.sin(this.camPitch) * 3,
       this.pos.z - Math.cos(this.camYaw) * 8
     );
   }
@@ -362,16 +396,20 @@ export class PlayerController {
       return;
     }
     this.fireCooldown = spec.fireRate;
+    this.shootingAnimTimer = 0.2;
     if (spec.magSize > 0 && this.weapon !== 'grappler') this.ammo[this.weapon]--;
 
     const dir = new THREE.Vector3();
-    const origin = this.pos.clone().add(new THREE.Vector3(0, 1.55, 0));
+    const origin = this.pos.clone().add(new THREE.Vector3(0, this.crouching ? 1.15 : 1.55, 0));
     if (this.lockTarget) {
       dir.copy(this.lockTarget).sub(origin).normalize();
     } else {
       camera.getWorldDirection(dir);
     }
-    this.trauma = Math.min(0.45, this.trauma + 0.14);
+    // Recoil camera kick + trauma + optional hitstop on heavy weapons
+    this.trauma = Math.min(0.5, this.trauma + (this.weapon === 'shotgun' || this.weapon === 'sniper' ? 0.28 : 0.14));
+    this.camPitch = Math.max(-0.45, this.camPitch - (this.weapon === 'shotgun' ? 0.045 : 0.015));
+    if (this.weapon === 'shotgun' || this.weapon === 'sniper') this.onHitstop?.(0.036);
     this.onMuzzleFlash?.(origin.clone().addScaledVector(dir, 0.9));
 
     if (this.weapon === 'grappler') {

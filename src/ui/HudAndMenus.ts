@@ -113,8 +113,8 @@ export class HudAndMenus {
           <button class="touch-btn" id="tb-fire">FIRE</button>
           <button class="touch-btn" id="tb-enter">CAR</button>
           <button class="touch-btn" id="tb-jump">JUMP</button>
+          <button class="touch-btn" id="tb-wheel">WHEEL</button>
           <button class="touch-btn" id="tb-phone">PHONE</button>
-          <button class="touch-btn" id="tb-buy">BUY/RAD</button>
           <button class="touch-btn" id="tb-map">MAP</button>
         </div>
       </div>
@@ -265,10 +265,7 @@ export class HudAndMenus {
     this.root.querySelector('#tb-jump')!.addEventListener('touchstart', () => this.player.keys.add('Space'));
     this.root.querySelector('#tb-jump')!.addEventListener('touchend', () => this.player.keys.delete('Space'));
     this.root.querySelector('#tb-phone')!.addEventListener('click', () => this.togglePhone());
-    this.root.querySelector('#tb-buy')!.addEventListener('click', () => {
-      if (this.player.activeVehicle) this.showRadioToast(this.audio.cycleRadio(true));
-      else this.onBuyProperty();
-    });
+    this.root.querySelector('#tb-wheel')!.addEventListener('click', () => this.toggleWeaponWheel());
     this.root.querySelector('#tb-map')!.addEventListener('click', () => this.setPaused(!this.isPaused));
   }
 
@@ -350,29 +347,55 @@ export class HudAndMenus {
     });
   }
 
-  public toggleWeaponWheel() {
-    this.isWheelOpen = !this.isWheelOpen;
+  public toggleWeaponWheel(forceOpen?: boolean) {
+    this.isWheelOpen = forceOpen !== undefined ? forceOpen : !this.isWheelOpen;
     this.wheelOverlay.style.display = this.isWheelOpen ? 'flex' : 'none';
     if (this.isWheelOpen) {
       if (document.pointerLockElement) document.exitPointerLock();
-      this.wheelOverlay.innerHTML = `<div style="display:flex;flex-direction:column;gap:12px;align-items:center">
-        <div style="font-family:Impact,sans-serif;color:#22d3ee;font-size:20px;letter-spacing:1px">WEAPON &amp; RADIO WHEEL (SLOW-MO)</div>
-        <div class="wheel-grid">${(Object.keys(WEAPONS) as WeaponId[]).map(id => {
-          const w = WEAPONS[id];
-          const locked = id === 'grappler' && !this.player.grapplerUnlocked;
-          return `<button class="btn-ghost ${this.player.weapon === id ? 'active' : ''}" data-weap="${id}" ${locked ? 'disabled' : ''}>${w.name}${locked ? ' (Beat Story)' : ''}</button>`;
-        }).join('')}</div>
-        <button class="btn-gta" id="wheel-radio-btn">♪ Radio: ${this.audio.getRadioLabel()}</button>
+      const ids = Object.keys(WEAPONS) as WeaponId[];
+      const cur = WEAPONS[this.player.weapon];
+      const dmgPct = Math.min(100, Math.round((cur.damage / 150) * 100));
+      const ratePct = Math.min(100, Math.round(((1.05 - Math.min(0.95, cur.fireRate)) / 0.96) * 100));
+      const rangePct = Math.min(100, Math.round((cur.range / 320) * 100));
+      const slots = ids.map((id, i) => {
+        const w = WEAPONS[id];
+        const locked = id === 'grappler' && !this.player.grapplerUnlocked;
+        const ang = (i / ids.length) * Math.PI * 2 - Math.PI / 2;
+        const rx = 50 + Math.cos(ang) * 38;
+        const ry = 50 + Math.sin(ang) * 38;
+        return `<button class="wheel-slot ${this.player.weapon === id ? 'active' : ''}" data-weap="${id}" ${locked ? 'disabled' : ''} style="left:${rx.toFixed(1)}%;top:${ry.toFixed(1)}%">
+          <img src="${w.icon}" alt="${w.name}" />
+          <span>${w.name.split(' ').slice(-1)[0]}</span>
+        </button>`;
+      }).join('');
+
+      this.wheelOverlay.innerHTML = `<div class="wheel-panel">
+        <div class="wheel-title">WEAPON &amp; KASHMIR RADIO WHEEL • SLOW-MO 0.25x</div>
+        <div class="wheel-ring">
+          ${slots}
+          <div class="wheel-hub">
+            <div style="font-weight:900;color:#fde68a;font-size:13px">${cur.name}</div>
+            <div style="font-size:10px;color:#94a3b8;margin-bottom:4px">${cur.magSize > 0 ? `${this.player.ammo[this.player.weapon]}/${this.player.reserveAmmo[this.player.weapon]}` : 'MELEE / GADGET'}</div>
+            <div class="wheel-stat"><span>DMG</span><div><i style="width:${dmgPct}%"></i></div></div>
+            <div class="wheel-stat"><span>RPM</span><div><i style="width:${ratePct}%"></i></div></div>
+            <div class="wheel-stat"><span>RNG</span><div><i style="width:${rangePct}%"></i></div></div>
+          </div>
+        </div>
+        <div class="wheel-radio-bar">
+          <button class="btn-gta" id="wheel-radio-btn">♪ ${this.audio.getRadioLabel()}</button>
+          <button class="btn-ghost" id="wheel-close-btn">RESUME [TAB]</button>
+        </div>
       </div>`;
       this.wheelOverlay.querySelectorAll('[data-weap]').forEach(b => b.addEventListener('click', () => {
         this.player.weapon = b.getAttribute('data-weap') as WeaponId;
-        this.toggleWeaponWheel();
+        this.toggleWeaponWheel(false);
       }));
       this.wheelOverlay.querySelector('#wheel-radio-btn')!.addEventListener('click', (e) => {
         const lbl = this.audio.cycleRadio(true);
-        (e.target as HTMLElement).textContent = `♪ Radio: ${lbl}`;
+        (e.target as HTMLElement).textContent = `♪ ${lbl}`;
         this.showRadioToast(lbl);
       });
+      this.wheelOverlay.querySelector('#wheel-close-btn')!.addEventListener('click', () => this.toggleWeaponWheel(false));
     }
   }
 
@@ -555,21 +578,30 @@ export class HudAndMenus {
       ctx.fillStyle = prop.owned ? '#22c55e' : '#22d3ee';
       ctx.fillRect(px - 3, py - 3, 6, 6);
     }
-    // Active J&K Police Vision Cones
+    // Active J&K Police Flashing Red/Blue Vision Cones, Boats & Chopper Sweeps
+    const flashRed = Math.sin(performance.now() * 0.014) > 0;
     for (const u of this.wanted.units) {
       if (!u.active) continue;
       const [ux, uy] = toMini(u.pos.x, u.pos.z);
       ctx.save();
       ctx.translate(ux, uy);
-      ctx.rotate(-u.yaw + Math.PI / 2);
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.28)';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, 18, -0.45, 0.45);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+      if (u.kind === 'chopper') {
+        ctx.strokeStyle = flashRed ? 'rgba(239, 68, 68, 0.85)' : 'rgba(56, 189, 248, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-2.5, -2.5, 5, 5);
+      } else {
+        ctx.rotate(-u.yaw + Math.PI / 2);
+        ctx.fillStyle = flashRed ? 'rgba(239, 68, 68, 0.34)' : 'rgba(59, 130, 246, 0.34)';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, 22, -0.48, 0.48);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = flashRed ? '#ef4444' : '#38bdf8';
+        ctx.beginPath(); ctx.arc(0, 0, 2.8, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.restore();
     }
     ctx.save();

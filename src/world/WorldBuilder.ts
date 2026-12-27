@@ -3,6 +3,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import type { GraphicsQuality, KashmirHeightmap, KashmirMapData, WeatherMode } from '../types/game';
+import {
+  applyGulmargSnowShader,
+  applyWetAsphaltShader,
+  applyWindSway,
+  applyWindowParallaxGlowShader,
+  createDalLakeWaterMaterial,
+  createKashmirShaderUniforms,
+} from '../graphics/KashmirShaders';
 
 (THREE.BufferGeometry.prototype as unknown as { computeBoundsTree: unknown }).computeBoundsTree = computeBoundsTree;
 (THREE.BufferGeometry.prototype as unknown as { disposeBoundsTree: unknown }).disposeBoundsTree = disposeBoundsTree;
@@ -78,6 +86,7 @@ export class WorldBuilder {
   private chinarCardA!: THREE.InstancedMesh;
   private chinarCardB!: THREE.InstancedMesh;
   private windUniforms = { uTime: { value: 0 } };
+  private kShaders = createKashmirShaderUniforms();
 
   private isValidWaterPoly(w: { name: string; poly: [number, number][] }): boolean {
     if (w.poly.length < 3) return false;
@@ -217,60 +226,15 @@ export class WorldBuilder {
       }
     }, 256, 256, 48);
 
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex, roughness: 0.92 }));
+    const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: groundTex, roughness: 0.92 });
+    applyGulmargSnowShader(terrainMat, this.kShaders.uSnowAmount);
+    const mesh = new THREE.Mesh(geo, terrainMat);
     mesh.receiveShadow = true;
     this.scene.add(mesh);
   }
 
   private buildWater() {
-    this.waterMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uSkyColor: { value: new THREE.Color(0x52b6e8) },
-        uDeepColor: { value: new THREE.Color(0x064257) },
-        uSunDir: { value: new THREE.Vector3(0.6, 0.35, -0.7).normalize() },
-      },
-      vertexShader: `
-        uniform float uTime;
-        varying vec3 vWorldPos;
-        varying vec3 vNormalW;
-        void main() {
-          vec3 p = position;
-          float w1 = sin(p.x * 0.11 + uTime * 1.6) * 0.08;
-          float w2 = cos(p.z * 0.13 - uTime * 1.3) * 0.08;
-          p.y += w1 + w2;
-          vec4 wp = modelMatrix * vec4(p, 1.0);
-          vWorldPos = wp.xyz;
-          vec3 n = normalize(vec3(
-            -cos(p.x * 0.11 + uTime * 1.6) * 0.09,
-            1.0,
-            sin(p.z * 0.13 - uTime * 1.3) * 0.09
-          ) + vec3(1e-5));
-          vNormalW = normalize(mat3(modelMatrix) * n + vec3(1e-5));
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: `
-        uniform float uTime;
-        uniform vec3 uSkyColor;
-        uniform vec3 uDeepColor;
-        uniform vec3 uSunDir;
-        varying vec3 vWorldPos;
-        varying vec3 vNormalW;
-        void main() {
-          vec3 V = normalize(cameraPosition - vWorldPos + vec3(1e-5));
-          float rip = sin(vWorldPos.x * 0.42 + uTime * 2.2) * cos(vWorldPos.z * 0.38 - uTime * 1.7);
-          vec3 N = normalize(vNormalW + vec3(rip * 0.08, 0.0, rip * 0.08) + vec3(1e-5));
-          float ndotv = clamp(dot(N, V), 0.0, 1.0);
-          float fres = 0.06 + 0.62 * pow(max(0.0001, 1.0 - ndotv), 3.2);
-          vec3 H = normalize(V + uSunDir + vec3(1e-5));
-          float spec = pow(max(0.0001, dot(N, H)), 96.0) * 0.75;
-          vec3 col = mix(uDeepColor, uSkyColor, fres) + vec3(1.0, 0.78, 0.56) * spec;
-          gl_FragColor = vec4(col, 0.94);
-        }
-      `,
-      transparent: true,
-    });
+    this.waterMaterial = createDalLakeWaterMaterial(this.kShaders);
 
     const geoms: THREE.BufferGeometry[] = [];
     for (const w of this.map.water) {
@@ -300,6 +264,35 @@ export class WorldBuilder {
       waterMesh.position.y = 0.06;
       this.scene.add(waterMesh);
     }
+
+    // Floating Dal Lake lotus pads & blossoms + lakeside wind-sway reeds
+    const lotusPadCount = 120;
+    const lotusPads = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.65, 0.65, 0.04, 10),
+      new THREE.MeshStandardMaterial({ color: 0x2e6f40, roughness: 0.75 }),
+      lotusPadCount
+    );
+    const blossomMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xbe185d, emissiveIntensity: 0.18, roughness: 0.55 });
+    const lotusFlowers = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.28, 6), blossomMat, 45);
+    const ld = new THREE.Object3D();
+    for (let i = 0; i < lotusPadCount; i++) {
+      const lx = 1085 + ((i * 53) % 240);
+      const lz = -195 - ((i * 97) % 860);
+      const sc = 0.6 + (i % 5) * 0.18;
+      ld.position.set(lx, 0.1, lz);
+      ld.rotation.set(0, i * 0.8, 0);
+      ld.scale.set(sc, 1, sc);
+      ld.updateMatrix();
+      lotusPads.setMatrixAt(i, ld.matrix);
+      if (i < 45) {
+        ld.position.set(lx, 0.24, lz);
+        ld.rotation.set(Math.PI, i * 0.5, 0);
+        ld.scale.setScalar(1);
+        ld.updateMatrix();
+        lotusFlowers.setMatrixAt(i, ld.matrix);
+      }
+    }
+    this.scene.add(lotusPads, lotusFlowers);
   }
 
   private buildRoads() {
@@ -373,6 +366,18 @@ export class WorldBuilder {
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     });
+    applyWetAsphaltShader(this.roadMat, this.kShaders.uRainWet, this.kShaders.uTime);
+
+    // Overhead hanging streetlamp cables along Lal Chowk & Residency Road
+    const cablePts: number[] = [];
+    for (let x = -220; x <= 380; x += 65) {
+      cablePts.push(x, 6.2, 212, x + 65, 6.2, 212);
+      cablePts.push(x, 6.2, 294, x + 65, 6.2, 294);
+      cablePts.push(x, 6.2, 212, x + 20, 6.0, 294);
+    }
+    const cableGeo = new THREE.BufferGeometry();
+    cableGeo.setAttribute('position', new THREE.Float32BufferAttribute(cablePts, 3));
+    this.scene.add(new THREE.LineSegments(cableGeo, new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.78 })));
 
     if (roadGeoms.length > 0) {
       const m = mergeGeometries(roadGeoms, false);
@@ -489,7 +494,9 @@ export class WorldBuilder {
     if (wallGeoms.length > 0) {
       const m = mergeGeometries(wallGeoms, false);
       if (m) {
-        const mesh = new THREE.Mesh(m, new THREE.MeshStandardMaterial({ map: wallTex, normalMap: wallNor, roughness: 0.82 }));
+        const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, normalMap: wallNor, roughness: 0.82 });
+        applyWindowParallaxGlowShader(wallMat, this.kShaders.uWindowGlow);
+        const mesh = new THREE.Mesh(m, wallMat);
         mesh.castShadow = true; mesh.receiveShadow = true;
         this.scene.add(mesh);
       }
@@ -779,6 +786,23 @@ export class WorldBuilder {
       d.rotation.set(0, i * 0.7 + Math.PI / 2, 0); d.updateMatrix(); this.chinarCardB.setMatrixAt(i, d.matrix);
     }
     this.scene.add(trunks, this.chinarCardA, this.chinarCardB);
+
+    // Wind-swaying Kashmiri lakeside grass & reeds
+    const grassCount = 260;
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x4d7c3f, roughness: 0.85, side: THREE.DoubleSide });
+    applyWindSway(grassMat, this.kShaders.uTime, 0.24, 'kashmir-grass-wind-v1');
+    const grassMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.95, 1.35), grassMat, grassCount);
+    for (let i = 0; i < grassCount; i++) {
+      const gx = 980 + ((i * 37) % 140) - (i > 180 ? 1150 : 0);
+      const gz = -160 - ((i * 61) % 720) + (i > 180 ? 780 : 0);
+      if (this.isWaterAt(gx, gz)) continue;
+      d.position.set(gx, this.sampleTerrainHeight(gx, gz) + 0.55, gz);
+      d.rotation.set(0, (i * 1.1) % Math.PI, 0);
+      d.scale.setScalar(0.8 + (i % 3) * 0.25);
+      d.updateMatrix();
+      grassMesh.setMatrixAt(i, d.matrix);
+    }
+    this.scene.add(grassMesh);
   }
 
   private buildStuntRamps() {
@@ -874,6 +898,10 @@ export class WorldBuilder {
     (this.scene.fog as THREE.FogExp2).color.setHex(skyHex);
     (this.scene.fog as THREE.FogExp2).density = this.weatherMode === 'rain' || this.weatherMode === 'snow' ? 0.00085 : 0.00038;
     this.waterMaterial?.uniforms.uSkyColor.value.setHex(waterReflectionHex);
+    this.kShaders.uSkyColor.value.setHex(waterReflectionHex);
+    this.kShaders.uSnowAmount.value = this.weatherMode === 'snow' ? 0.94 : 0.36;
+    this.kShaders.uRainWet.value = this.weatherMode === 'rain' ? 1.0 : 0.0;
+    this.kShaders.uWindowGlow.value = this.pddBlackout ? 0.04 : !isDay ? 0.95 : (t > 16.5 || t < 7.5 || this.weatherMode === 'golden') ? 0.65 : 0.12;
 
     if (this.streetBulbMat) {
       this.streetBulbMat.emissiveIntensity = this.pddBlackout ? 0.02 : !isDay ? 3.2 : 0.35;
@@ -896,6 +924,10 @@ export class WorldBuilder {
 
   public update(dt: number, elapsed: number, focusPos: THREE.Vector3) {
     this.windUniforms.uTime.value = elapsed;
+    this.kShaders.uTime.value = elapsed;
+    if (this.isWaterAt(focusPos.x, focusPos.z)) {
+      this.kShaders.uShikaraPos.value.copy(focusPos);
+    }
     if (this.waterMaterial) this.waterMaterial.uniforms.uTime.value = elapsed;
     if (this.weatherPoints && this.weatherPoints.visible) {
       this.weatherPoints.position.set(focusPos.x, 0, focusPos.z);
